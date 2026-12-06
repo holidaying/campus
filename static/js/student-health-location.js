@@ -28,14 +28,14 @@
     n.textContent = s;
   }
 
-  function buildLineOption(title, xs, ys, unit) {
+  function buildLineOption(title, unit, xs, ys) {
     return {
-      grid: { left: 36, right: 18, top: 30, bottom: 28 },
-      title: { text: title, left: 8, top: 2, textStyle: { fontSize: 12, color: "#334155", fontWeight: 700 } },
+      grid: { left: 42, right: 18, top: 30, bottom: 28 },
+      title: { text: title + "（" + unit + "）", left: 8, top: 2, textStyle: { fontSize: 12, color: "#16233a", fontWeight: 700 } },
       tooltip: { trigger: "axis" },
-      xAxis: { type: "category", data: xs, axisLabel: { color: "#64748b" }, axisLine: { lineStyle: { color: "#e2e8f0" } } },
-      yAxis: { type: "value", axisLabel: { color: "#64748b", formatter: "{value}" + (unit || "") }, splitLine: { lineStyle: { color: "#eef2f7" } } },
-      series: [{ type: "line", data: ys, smooth: true, showSymbol: false, lineStyle: { width: 2, color: "#3b82f6" }, areaStyle: { color: "rgba(59,130,246,0.10)" } }],
+      xAxis: { type: "category", data: xs, axisLabel: { color: "#4c5f7c" }, axisLine: { lineStyle: { color: "#e4eaf4" } } },
+      yAxis: { type: "value", axisLabel: { color: "#4c5f7c", formatter: "{value}" }, splitLine: { lineStyle: { color: "#eef2f7" } } },
+      series: [{ type: "line", data: ys, smooth: true, showSymbol: false, lineStyle: { width: 2, color: "#1668ff" }, areaStyle: { color: "rgba(22,104,255,0.10)" } }],
     };
   }
 
@@ -58,23 +58,28 @@
 
   async function loadLatest() {
     const d = await apiGet("/api/student/health-location/latest");
-    const x = (d && d.data) || {};
-    const heart = x.heart || {};
+    const x = (d && (d.data || d)) || {};
+    const heart = x.heart || x.health || {};
     const ble = x.ble || {};
     const gps = x.gps || {};
 
     setText("stuHlHr", heart.heart_rate != null ? heart.heart_rate : "—");
     setText("stuHlSpo2", heart.spo2 != null ? heart.spo2 : "—");
-    setText("stuHlMeasuredAt", heart.measured_at || "—");
+    setText("stuHlMeasuredAt", shortTime(heart.measured_at || heart.timestamp));
     setText("stuHlHrHint", riskHint(heart.heart_rate, heart.spo2));
 
-    setText("stuHlBleStatus", ble.status_text || "—");
-    setText("stuHlBleZone", ble.zone_text || "—");
-    setText("stuHlBleTs", ble.timestamp || "—");
+    setText("stuHlBleStatus", ble.status_text || (ble.zone_text || ble.zone ? "最近定位" : "暂无定位上报"));
+    setText("stuHlBleZone", ble.zone_text || ble.zone || "—");
+    setText("stuHlBleTs", shortTime(ble.recorded_at || ble.timestamp || ble.create_time));
 
-    setText("stuHlGpsStatus", gps.status_text || "—");
-    setText("stuHlGpsPlace", gps.coarse_place || "（已获取定位，但为保护隐私不展示细节）");
-    setText("stuHlGpsTs", gps.timestamp || "—");
+    setText("stuHlGpsStatus", gps.status_text || (gps.latitude != null ? "最近定位" : "暂无定位上报"));
+    setText("stuHlGpsPlace", gps.coarse_place || gps.address || "—");
+    setText("stuHlGpsTs", shortTime(gps.recorded_at || gps.timestamp || gps.create_time));
+  }
+
+  function shortTime(v) {
+    if (v == null || String(v).trim() === "") return "";
+    return window.PF ? window.PF.time(v) : String(v).replace("T", " ").slice(0, 16);
   }
 
   function ensureCharts() {
@@ -106,15 +111,25 @@
     }
 
     ensureCharts();
-    if (chartHr) chartHr.setOption(buildLineOption("心率趋势", xs, ysHr, "bpm"), true);
-    if (chartSpo2) chartSpo2.setOption(buildLineOption("血氧趋势", xs, ysSp, "%"), true);
+    if (chartHr) chartHr.setOption(buildLineOption("心率趋势", "次/分", xs, ysHr), true);
+    if (chartSpo2) chartSpo2.setOption(buildLineOption("血氧趋势", "百分比", xs, ysSp), true);
+
+    const st = d.stats || {};
+    setText("stuHlStatAvg", st.avg_hr != null ? st.avg_hr : "—");
+    setText("stuHlStatMin", st.min_hr != null ? st.min_hr : "—");
+    setText("stuHlStatMax", st.max_hr != null ? st.max_hr : "—");
+    setText("stuHlStatAbn", st.abnormal_count != null ? st.abnormal_count : "0");
+    setText("stuHlStatCount", points.length + " 个采样");
+    setText("stuHlStatSpan", "区间：" + (RANGE_CN[String(d.range || r).toLowerCase()] || "今日"));
   }
+
+  const RANGE_CN = { today: "今日", "7d": "近 7 天", "30d": "近 30 天" };
 
   function setStudentRangeButtons(active) {
     document.querySelectorAll(".stu-hl-range").forEach((btn) => {
       const r = btn.getAttribute("data-range") || "";
-      btn.classList.toggle("btn-primary", r === active);
-      btn.classList.toggle("btn-outline-primary", r !== active);
+      btn.classList.toggle("pf-btn--primary", r === active);
+      btn.setAttribute("aria-pressed", r === active ? "true" : "false");
     });
   }
 

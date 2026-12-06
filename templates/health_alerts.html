@@ -2,27 +2,101 @@
 {% block title %}健康预警 · 校园安全智能监测平台{% endblock %}
 
 {% block content %}
-<div class="px-1 px-md-0" id="healthAlertsPage" data-api="/api/health/alerts">
-  <div class="d-flex flex-wrap align-items-end justify-content-between gap-2 mb-3">
-    <div>
-      <h1 class="h4 fw-bold mb-1 text-stat-title">健康预警（连续 5 次异常）</h1>
-      <p class="small text-muted mb-0">仅当 AI 分析结果对同一用户连续异常 ≥5 次，才会在此醒目展示；其他数据请到后台日志查看。</p>
+<div id="healthAlertsPage" data-api="/api/health/alerts">
+
+  <div class="pf-stat-strip">
+    <div class="pf-stat pf-stat--lead">
+      <span class="pf-stat-k"><svg class="i"><use href="#ic-bell"/></svg>活跃预警</span>
+      <strong class="pf-stat-v"><span id="statAlertCount">—</span><em>条</em></strong>
+      <span class="pf-stat-note">连续异常达阈值自动生成</span>
     </div>
-    <div class="d-flex gap-2 align-items-center">
-      <a class="btn btn-sm btn-outline-primary rounded-pill px-3" href="{{ url_for('health_logs_page') }}">查看后台日志</a>
-      <button class="btn btn-sm btn-primary rounded-pill px-3" id="btnAlertRefresh">刷新</button>
+    <div class="pf-stat pf-stat--high">
+      <span class="pf-stat-k"><svg class="i"><use href="#ic-radar"/></svg>最长连续异常</span>
+      <strong class="pf-stat-v"><span id="statStreak">—</span><em>次</em></strong>
+      <span class="pf-stat-note">数值越高说明异常持续越久</span>
+    </div>
+    <div class="pf-stat pf-stat--warn">
+      <span class="pf-stat-k"><svg class="i"><use href="#ic-users"/></svg>涉及学生</span>
+      <strong class="pf-stat-v"><span id="statUsers">—</span><em>人</em></strong>
+      <span class="pf-stat-note">同一学生只保留一条活跃预警</span>
+    </div>
+    <div class="pf-stat">
+      <span class="pf-stat-k"><svg class="i"><use href="#ic-history"/></svg>最近触发</span>
+      <strong class="pf-stat-v" id="statAlertTime">—</strong>
+      <span class="pf-stat-note">恢复正常的测量会自动解除预警</span>
     </div>
   </div>
 
-  <div id="alertsEmpty" class="card border-0 shadow-sm rounded-4 p-4 text-center text-muted">
-    当前暂无连续异常预警。
-  </div>
+  <section class="pf-panel">
+    <div class="pf-panel-head">
+      <div class="pf-panel-title"><svg class="i"><use href="#ic-alert"/></svg>待处置预警<span class="pf-count" id="alertCount">—</span></div>
+      <div class="pf-panel-tools">
+        <button id="btnAlertRefresh" type="button" class="pf-btn"><svg class="i"><use href="#ic-refresh"/></svg>刷新</button>
+        <a class="pf-btn" href="{{ url_for('health_logs_page') }}">测量明细</a>
+        {% if current_role in ['admin', 'security'] %}
+        <a class="pf-btn pf-btn--primary" href="{{ url_for('admin_alerts_page') }}">告警管理</a>
+        {% endif %}
+      </div>
+    </div>
+    <div class="pf-empty d-none" id="alertsEmpty">当前没有连续异常预警，学生体征均在可接受范围</div>
+    <div class="table-responsive d-none" id="alertsWrap">
+      <table class="table table-sm align-middle mb-0">
+        <thead>
+          <tr>
+            <th>学生</th>
+            <th>风险等级</th>
+            <th>连续异常</th>
+            <th>最新预警说明</th>
+            <th>触发时间</th>
+            <th class="text-end text-nowrap">操作</th>
+          </tr>
+        </thead>
+        <tbody id="alertsGrid"></tbody>
+      </table>
+    </div>
+  </section>
 
-  <div class="row g-3 d-none" id="alertsGrid"></div>
+  <section class="pf-panel">
+    <div class="pf-panel-head">
+      <div class="pf-panel-title"><svg class="i"><use href="#ic-clipboard"/></svg>判定与处置口径</div>
+      <span class="pf-panel-note">与穿戴终端上报规则一致</span>
+    </div>
+    <div class="pf-panel-body">
+      <div class="pf-inbox-line">
+        <div>
+          <div class="pf-inbox-title">触发条件</div>
+          <div class="pf-inbox-desc">同一学生连续多次心率或血氧判定为异常，即生成一条活跃健康预警</div>
+        </div>
+        <span class="pf-tag pf-tag--warn">连续异常</span>
+      </div>
+      <div class="pf-inbox-line">
+        <div>
+          <div class="pf-inbox-title">解除条件</div>
+          <div class="pf-inbox-desc">出现一次恢复正常读数后自动解除，无需人工干预；历史记录仍可追溯</div>
+        </div>
+        <span class="pf-tag pf-tag--ok">自动解除</span>
+      </div>
+      <div class="pf-inbox-line">
+        <div>
+          <div class="pf-inbox-title">现场处置</div>
+          <div class="pf-inbox-desc">先到测量记录核对体征趋势，再按值守流程通知校医与班主任复核</div>
+        </div>
+        <a class="pf-act" href="{{ url_for('health_logs_page') }}">测量记录</a>
+      </div>
+      {% if current_role in ['admin', 'security'] %}
+      <div class="pf-inbox-line">
+        <div>
+          <div class="pf-inbox-title">关联告警</div>
+          <div class="pf-inbox-desc">体征预警与学生告警共用值守处置流程，可在告警管理中统一分派</div>
+        </div>
+        <a class="pf-act" href="{{ url_for('admin_alerts_page') }}">告警管理</a>
+      </div>
+      {% endif %}
+    </div>
+  </section>
 </div>
 {% endblock %}
 
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/health-alerts.js') }}"></script>
 {% endblock %}
-

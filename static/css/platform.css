@@ -1,0 +1,2487 @@
+/* ============================================================
+   平台统一视觉层（platform.css）
+   定位：登录页 + 应用外壳（侧栏 / 顶栏 / 三级飞出菜单）的一层主题覆写
+   引入位置：必须在 style.css、theme.css 之后
+   原则：不改业务模板结构，仅覆写外壳；品牌蓝 #1668ff 与登录页同色系
+   ============================================================ */
+
+:root {
+  /* —— 深色科技底（登录页与导航共用）—— */
+  --pf-night-1: #040a18;
+  --pf-night-2: #071229;
+  --pf-night-3: #0b1b3a;
+  --pf-night-line: rgba(94, 148, 235, 0.22);
+
+  /* —— 强调色：与 theme.css 的品牌蓝一致，辅以青色光晕 —— */
+  --pf-blue: #1668ff;
+  --pf-blue-deep: #0b57e0;
+  --pf-blue-soft: rgba(22, 104, 255, 0.16);
+  --pf-blue-line: rgba(74, 132, 255, 0.38);
+  --pf-cyan: #35d3ea;
+  --pf-glow: 0 0 0 1px rgba(74, 132, 255, 0.28), 0 10px 30px rgba(4, 12, 30, 0.45);
+
+  /* —— 导航文本层级 —— */
+  --pf-nav-ink: #d6e4ff;
+  --pf-nav-ink-dim: #8ea6cc;
+  --pf-nav-ink-mute: #5f789f;
+
+  /* —— 布局尺寸 —— */
+  --sidebar-width: 252px;
+  --topbar-h: 60px;
+}
+
+/* ============================================================
+   一、应用外壳：左侧主导航（深色 + 图标 + 飞出子菜单）
+   ============================================================ */
+.app-sidebar {
+  background:
+    radial-gradient(120% 60% at 0% 0%, rgba(22, 104, 255, 0.22) 0%, rgba(22, 104, 255, 0) 60%),
+    linear-gradient(180deg, var(--pf-night-2) 0%, var(--pf-night-1) 100%);
+  border-right: 1px solid var(--pf-night-line);
+  box-shadow: 4px 0 28px rgba(4, 12, 30, 0.28);
+}
+
+.app-sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1.25rem 1.1rem 1.15rem;
+  border-bottom: 1px solid var(--pf-night-line);
+}
+
+.app-brand-mark {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+  color: #fff;
+  background: linear-gradient(140deg, var(--pf-blue) 0%, #0a3fb0 70%, #124fd8 100%);
+  box-shadow: 0 6px 18px rgba(22, 104, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+.app-brand-mark .i {
+  width: 22px;
+  height: 22px;
+}
+
+.app-brand-line1,
+.app-brand-line2 {
+  display: block;
+  color: #fff;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: 0.06em;
+}
+
+.app-brand-line1 {
+  font-size: 1.0625rem;
+}
+
+.app-brand-line2 {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  color: var(--pf-nav-ink-dim);
+}
+
+.app-sidebar-nav {
+  display: block;
+  padding: 0.75rem 0 1rem !important;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(94, 148, 235, 0.35) transparent;
+}
+
+.app-sidebar-nav::-webkit-scrollbar {
+  width: 6px;
+}
+
+.app-sidebar-nav::-webkit-scrollbar-thumb {
+  background: rgba(94, 148, 235, 0.32);
+  border-radius: 6px;
+}
+
+.app-nav-root,
+.app-flyout-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.app-nav-group-title {
+  padding: 0.9rem 1.25rem 0.4rem;
+  margin: 0;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  color: var(--pf-nav-ink-mute);
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.app-nav-group-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, var(--pf-night-line), transparent);
+}
+
+/* —— 一级项 —— */
+.app-nav-item {
+  position: relative;
+}
+
+.app-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin: 2px 0.7rem;
+  padding: 0.68rem 0.8rem;
+  border-radius: 10px;
+  color: var(--pf-nav-ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-decoration: none;
+  position: relative;
+  transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.app-nav-link:hover {
+  background: rgba(22, 104, 255, 0.14);
+  color: #fff;
+}
+
+.app-nav-link.is-active {
+  background: linear-gradient(90deg, rgba(22, 104, 255, 0.32) 0%, rgba(22, 104, 255, 0.1) 100%);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--pf-cyan);
+}
+
+.app-nav-ico {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+  color: var(--pf-nav-ink-dim);
+  transition: color 0.2s ease, transform 0.2s ease;
+}
+
+.app-nav-ico .i {
+  width: 19px;
+  height: 19px;
+}
+
+.app-nav-link:hover .app-nav-ico,
+.app-nav-link.is-active .app-nav-ico {
+  color: var(--pf-cyan);
+}
+
+.app-nav-text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-nav-caret {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: var(--pf-nav-ink-mute);
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.app-nav-item.is-open > .app-nav-link .app-nav-caret {
+  transform: translateX(2px);
+  color: var(--pf-cyan);
+}
+
+/* —— 飞出面板（桌面端：固定定位，由 nav-flyout.js 赋值 left/top）—— */
+.app-flyout {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 1080;
+  min-width: 232px;
+  max-width: 288px;
+  padding: 0.5rem;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(11, 27, 58, 0.97) 0%, rgba(5, 13, 30, 0.98) 100%);
+  border: 1px solid var(--pf-blue-line);
+  box-shadow: var(--pf-glow);
+  backdrop-filter: blur(12px);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-8px);
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s;
+}
+
+.app-flyout.is-open {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(0);
+}
+
+.app-flyout-head {
+  padding: 0.35rem 0.6rem 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: var(--pf-nav-ink-mute);
+  border-bottom: 1px solid rgba(94, 148, 235, 0.16);
+  margin-bottom: 0.35rem;
+}
+
+.app-flyout-item {
+  position: relative;
+}
+
+.app-flyout-link {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 9px;
+  color: var(--pf-nav-ink);
+  font-size: 0.875rem;
+  text-decoration: none;
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+.app-flyout-link:hover {
+  background: rgba(22, 104, 255, 0.18);
+  color: #fff;
+}
+
+.app-flyout-link.is-active {
+  background: rgba(22, 104, 255, 0.26);
+  color: #fff;
+  font-weight: 600;
+}
+
+.app-flyout-link .app-nav-ico {
+  width: 18px;
+  height: 18px;
+}
+
+.app-flyout-link .app-nav-ico .i {
+  width: 17px;
+  height: 17px;
+}
+
+.app-flyout-desc {
+  display: block;
+  font-size: 0.6875rem;
+  color: var(--pf-nav-ink-mute);
+  font-weight: 400;
+  margin-top: 1px;
+}
+
+.app-flyout-arrow {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+  color: var(--pf-nav-ink-mute);
+}
+
+.app-flyout--sub {
+  min-width: 208px;
+}
+
+/* —— 顶栏 —— */
+.app-topbar {
+  min-height: var(--topbar-h);
+  padding: 0.6rem 1.25rem;
+  background: linear-gradient(90deg, #ffffff 0%, #f4f8ff 100%);
+  border-bottom: 1px solid var(--sidebar-line);
+  box-shadow: 0 1px 0 rgba(20, 60, 130, 0.05), 0 6px 18px rgba(20, 60, 130, 0.04);
+}
+
+.app-topbar-title {
+  font-size: clamp(1.0625rem, 2vw, 1.3125rem);
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #101d33;
+}
+
+.app-topbar-title::before {
+  content: "";
+  display: inline-block;
+  width: 4px;
+  height: 1.05em;
+  margin-right: 0.6rem;
+  vertical-align: -0.16em;
+  border-radius: 3px;
+  background: linear-gradient(180deg, var(--pf-cyan), var(--pf-blue));
+}
+
+.app-topbar-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  height: 26px;
+  padding: 0 0.7rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--pf-blue-deep);
+  background: rgba(22, 104, 255, 0.1);
+  border: 1px solid rgba(22, 104, 255, 0.22);
+}
+
+.app-topbar-user {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #4c5f7c !important;
+  font-size: 0.8125rem !important;
+}
+
+.app-topbar-user .app-avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(140deg, var(--pf-blue) 0%, #0a3fb0 100%);
+}
+
+.app-topbar-logout {
+  background: linear-gradient(135deg, var(--pf-blue) 0%, var(--pf-blue-deep) 100%);
+  border: none;
+  box-shadow: 0 4px 14px rgba(22, 104, 255, 0.28);
+}
+
+.app-topbar-logout:hover {
+  box-shadow: 0 6px 18px rgba(22, 104, 255, 0.36);
+}
+
+/* 飞出面板内的两级文案 */
+.app-flyout-link .app-nav-text {
+  display: block;
+  line-height: 1.35;
+}
+
+/* 侧栏底部说明 */
+.app-sidebar-foot {
+  flex: 0 0 auto;
+  padding: 0.85rem 1.25rem 1.15rem;
+  border-top: 1px solid var(--pf-night-line);
+}
+
+.app-sidebar-foot-line {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.6875rem;
+  letter-spacing: 0.04em;
+  color: var(--pf-nav-ink-mute);
+}
+
+.app-sidebar-foot-line .i {
+  width: 14px;
+  height: 14px;
+  color: var(--pf-cyan);
+  opacity: 0.8;
+}
+
+/* 覆写 style.css 中 .app-sidebar-link 的扁平链接样式（提高优先级） */
+.app-sidebar .app-nav-link.app-sidebar-link,
+.app-sidebar .app-flyout-link.app-sidebar-link {
+  display: flex;
+  align-items: center;
+  width: auto;
+  color: var(--pf-nav-ink);
+  text-decoration: none;
+}
+
+.app-sidebar .app-nav-link.app-sidebar-link {
+  padding: 0.68rem 0.8rem;
+  margin: 2px 0.7rem;
+  border-radius: 10px;
+  font-size: 0.9375rem;
+}
+
+.app-sidebar .app-flyout-link.app-sidebar-link {
+  padding: 0.5rem 0.65rem;
+  margin: 0;
+  border-radius: 9px;
+  font-size: 0.875rem;
+}
+
+.app-sidebar .app-nav-link.app-sidebar-link:hover,
+.app-sidebar .app-flyout-link.app-sidebar-link:hover {
+  color: #fff;
+}
+
+/* 移动端：飞出面板内联展开 */
+@media (max-width: 991.98px) {
+  .app-flyout {
+    position: static;
+    display: none;
+    min-width: 0;
+    max-width: none;
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+    box-shadow: none;
+    backdrop-filter: none;
+    border: none;
+    border-radius: 10px;
+    background: rgba(22, 104, 255, 0.07);
+    margin: 2px 0.7rem 6px;
+    padding: 0.25rem;
+  }
+
+  .app-nav-item.is-open > .app-flyout,
+  .app-flyout-item.is-open > .app-flyout--sub {
+    display: block;
+  }
+
+  .app-nav-item.is-open > .app-nav-link .app-nav-caret {
+    transform: rotate(90deg);
+  }
+
+  .app-flyout-head {
+    display: none;
+  }
+
+  .app-flyout--sub {
+    background: rgba(22, 104, 255, 0.06);
+    margin: 2px 0 4px 1rem;
+  }
+
+  .app-nav-caret {
+    transition: transform 0.2s ease;
+  }
+}
+
+/* ============================================================
+   二、登录页（深色科技 + 安全感）
+   ============================================================ */
+.lp-body {
+  margin: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  color: #eaf2ff;
+  font-family: "Source Han Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  background: radial-gradient(120% 120% at 12% 0%, #0c2452 0%, #071530 42%, var(--pf-night-1) 100%);
+  overflow-x: hidden;
+}
+
+/* 背景层 */
+.lp-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.lp-grid {
+  position: absolute;
+  inset: -10% -10% 0 -10%;
+  background-image:
+    linear-gradient(rgba(94, 148, 235, 0.12) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(94, 148, 235, 0.12) 1px, transparent 1px);
+  background-size: 58px 58px;
+  transform: perspective(700px) rotateX(58deg) scale(1.5);
+  transform-origin: bottom center;
+  mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, transparent 62%);
+  -webkit-mask-image: linear-gradient(to top, rgba(0, 0, 0, 0.85) 0%, transparent 62%);
+  opacity: 0.7;
+}
+
+.lp-glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(78px);
+  opacity: 0.55;
+  animation: lp-float 16s ease-in-out infinite;
+}
+
+.lp-glow--a {
+  width: 460px;
+  height: 460px;
+  left: -110px;
+  top: -90px;
+  background: radial-gradient(circle, rgba(22, 104, 255, 0.75) 0%, rgba(22, 104, 255, 0) 70%);
+}
+
+.lp-glow--b {
+  width: 520px;
+  height: 520px;
+  right: -140px;
+  top: 18%;
+  background: radial-gradient(circle, rgba(53, 211, 234, 0.4) 0%, rgba(53, 211, 234, 0) 70%);
+  animation-delay: -6s;
+}
+
+.lp-glow--c {
+  width: 620px;
+  height: 620px;
+  left: 26%;
+  bottom: -260px;
+  background: radial-gradient(circle, rgba(11, 63, 176, 0.6) 0%, rgba(11, 63, 176, 0) 72%);
+  animation-delay: -11s;
+}
+
+@keyframes lp-float {
+  0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
+  50% { transform: translate3d(24px, -28px, 0) scale(1.08); }
+}
+
+/* 雷达扫描 */
+.lp-radar {
+  position: absolute;
+  left: 6%;
+  bottom: 8%;
+  width: 300px;
+  height: 300px;
+  opacity: 0.5;
+}
+
+.lp-radar::before,
+.lp-radar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(94, 148, 235, 0.35);
+}
+
+.lp-radar::after {
+  inset: 22%;
+  border-color: rgba(94, 148, 235, 0.25);
+}
+
+.lp-radar-sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, rgba(53, 211, 234, 0.42) 0deg, rgba(53, 211, 234, 0) 62deg);
+  animation: lp-spin 6.5s linear infinite;
+}
+
+@keyframes lp-spin {
+  to { transform: rotate(360deg); }
+}
+
+/* 光束扫过 */
+.lp-beam {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 180px;
+  background: linear-gradient(90deg, transparent, rgba(120, 180, 255, 0.1), transparent);
+  animation: lp-beam 11s ease-in-out infinite;
+}
+
+@keyframes lp-beam {
+  0% { transform: translateX(-30vw); opacity: 0; }
+  40% { opacity: 1; }
+  100% { transform: translateX(115vw); opacity: 0; }
+}
+
+.lp-net {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* 主体两栏 */
+.lp-layout {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: clamp(1.5rem, 4vw, 3.25rem);
+  gap: clamp(2rem, 4vw, 3rem);
+}
+
+@media (min-width: 900px) {
+  .lp-layout {
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: space-between;
+  }
+}
+
+/* 900~1179：两栏但空间紧凑，压缩卡片内距与栅格间隙，避免能力卡被挤成单列 */
+@media (min-width: 900px) and (max-width: 1179.98px) {
+  .lp-layout {
+    gap: 1.5rem;
+  }
+
+  .lp-aside {
+    flex-basis: 340px;
+  }
+
+  .lp-caps {
+    gap: 0.55rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .lp-cap {
+    padding: 0.85rem 0.9rem;
+  }
+
+  .lp-brand {
+    margin-bottom: 1.25rem;
+  }
+
+  .lp-slogan {
+    margin-bottom: 1.25rem;
+  }
+}
+
+.lp-hero {
+  flex: 1 1 58%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  max-width: 820px;
+}
+
+.lp-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  margin-bottom: clamp(1.5rem, 4vh, 2.75rem);
+}
+
+.lp-brand-mark {
+  width: 52px;
+  height: 52px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  color: #fff;
+  background: linear-gradient(140deg, #2b7dff 0%, #0a3fb0 100%);
+  box-shadow: 0 10px 30px rgba(22, 104, 255, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.4);
+}
+
+.lp-brand-mark .i {
+  width: 30px;
+  height: 30px;
+}
+
+.lp-brand-name {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: #cfe0ff;
+}
+
+.lp-brand-sub {
+  font-size: 0.75rem;
+  letter-spacing: 0.32em;
+  color: var(--pf-nav-ink-mute);
+  margin-top: 0.25rem;
+}
+
+.lp-title {
+  font-size: clamp(1.875rem, 3.6vw, 2.875rem);
+  font-weight: 800;
+  line-height: 1.24;
+  letter-spacing: 0.01em;
+  margin: 0;
+  color: #fff;
+}
+
+.lp-title em {
+  font-style: normal;
+  background: linear-gradient(100deg, #6fb4ff 0%, var(--pf-cyan) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.lp-slogan {
+  margin: 1rem 0 clamp(1.5rem, 4vh, 2.5rem);
+  font-size: clamp(0.9375rem, 1.4vw, 1.0625rem);
+  line-height: 1.85;
+  color: #9fb8dd;
+  max-width: 46em;
+}
+
+.lp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: clamp(1.5rem, 3.5vh, 2.25rem);
+}
+
+.lp-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  color: #cfe0ff;
+  background: rgba(22, 104, 255, 0.14);
+  border: 1px solid rgba(94, 148, 235, 0.3);
+}
+
+.lp-chip .i {
+  width: 15px;
+  height: 15px;
+  color: var(--pf-cyan);
+}
+
+/* 能力卡 */
+.lp-caps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(228px, 1fr));
+  gap: 0.75rem;
+}
+
+.lp-cap {
+  padding: 1rem 1.1rem;
+  border-radius: 14px;
+  background: linear-gradient(160deg, rgba(17, 40, 80, 0.72) 0%, rgba(8, 20, 44, 0.66) 100%);
+  border: 1px solid rgba(94, 148, 235, 0.2);
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.lp-cap:hover {
+  transform: translateY(-3px);
+  border-color: var(--pf-blue-line);
+  box-shadow: 0 14px 34px rgba(4, 12, 30, 0.5);
+}
+
+.lp-cap-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.4rem;
+}
+
+.lp-cap-ico {
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  background: linear-gradient(140deg, rgba(43, 125, 255, 0.9) 0%, rgba(10, 63, 176, 0.9) 100%);
+}
+
+.lp-cap-ico .i {
+  width: 17px;
+  height: 17px;
+}
+
+.lp-cap-title {
+  font-size: 0.9375rem;
+  font-weight: 700;
+  color: #f2f7ff;
+}
+
+.lp-cap-text {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.7;
+  color: #93accf;
+}
+
+/* 指标条 */
+.lp-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 0.5rem;
+  margin-top: clamp(1.25rem, 3vh, 2rem);
+  padding-top: clamp(1rem, 2.5vh, 1.5rem);
+  border-top: 1px solid rgba(94, 148, 235, 0.18);
+}
+
+.lp-metric-num {
+  font-size: clamp(1.375rem, 2.4vw, 1.75rem);
+  font-weight: 800;
+  color: #fff;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+.lp-metric-num span {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pf-cyan);
+  margin-left: 0.15rem;
+}
+
+.lp-metric-label {
+  font-size: 0.75rem;
+  color: var(--pf-nav-ink-mute);
+  margin-top: 0.3rem;
+  letter-spacing: 0.04em;
+}
+
+/* —— 右栏：登录卡 —— */
+.lp-aside {
+  flex: 0 1 434px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 1rem;
+}
+
+@media (max-width: 899.98px) {
+  .lp-aside {
+    flex: 1 1 auto;
+    max-width: 520px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
+.lp-card {
+  position: relative;
+  padding: clamp(1.5rem, 3vw, 2.25rem);
+  border-radius: 20px;
+  background: linear-gradient(165deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.04) 100%);
+  border: 1px solid rgba(146, 186, 250, 0.28);
+  box-shadow: 0 30px 70px rgba(3, 10, 26, 0.6);
+  backdrop-filter: blur(18px);
+  overflow: hidden;
+}
+
+.lp-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 12%;
+  right: 12%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(120, 190, 255, 0.85), transparent);
+}
+
+.lp-card-title {
+  margin: 0 0 0.4rem;
+  font-size: 1.4375rem;
+  font-weight: 700;
+  color: #fff;
+  letter-spacing: 0.02em;
+}
+
+.lp-card-sub {
+  margin: 0 0 1.6rem;
+  font-size: 0.8125rem;
+  color: #9fb8dd;
+}
+
+.lp-alert {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.9rem;
+  margin-bottom: 1.1rem;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  color: #ffd7d7;
+  background: rgba(198, 40, 40, 0.22);
+  border: 1px solid rgba(255, 120, 120, 0.45);
+}
+
+.lp-alert .i {
+  width: 17px;
+  height: 17px;
+  flex: 0 0 auto;
+}
+
+.lp-field {
+  margin-bottom: 1.05rem;
+}
+
+.lp-label {
+  display: block;
+  margin-bottom: 0.45rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #c3d6f5;
+  letter-spacing: 0.04em;
+}
+
+.lp-input-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.lp-input-ico {
+  position: absolute;
+  left: 0.9rem;
+  display: grid;
+  place-items: center;
+  color: #7f9dc7;
+  pointer-events: none;
+}
+
+.lp-input-ico .i {
+  width: 18px;
+  height: 18px;
+}
+
+.lp-input {
+  width: 100%;
+  height: 46px;
+  padding: 0 2.8rem 0 2.7rem;
+  border-radius: 11px;
+  border: 1px solid rgba(146, 186, 250, 0.28);
+  background: rgba(4, 12, 28, 0.5);
+  color: #f2f7ff;
+  font-size: 0.9375rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+.lp-input::placeholder {
+  color: #66809f;
+}
+
+.lp-input:focus {
+  outline: none;
+  border-color: var(--pf-blue-line);
+  background: rgba(6, 18, 40, 0.72);
+  box-shadow: 0 0 0 3px rgba(22, 104, 255, 0.22);
+}
+
+.lp-input.is-invalid {
+  border-color: rgba(255, 120, 120, 0.6);
+}
+
+.lp-eye {
+  position: absolute;
+  right: 0.5rem;
+  width: 34px;
+  height: 34px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: #7f9dc7;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
+
+.lp-eye:hover {
+  color: #cfe0ff;
+  background: rgba(22, 104, 255, 0.16);
+}
+
+.lp-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin: 0.25rem 0 1.3rem;
+  font-size: 0.8125rem;
+  color: #9fb8dd;
+}
+
+.lp-link {
+  color: #8fbaff;
+  text-decoration: none;
+}
+
+.lp-link:hover {
+  color: #b9d4ff;
+}
+
+.lp-submit {
+  width: 100%;
+  height: 48px;
+  border: none;
+  border-radius: 12px;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #fff;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(120deg, #2b7dff 0%, var(--pf-blue-deep) 55%, #124fd8 100%);
+  box-shadow: 0 10px 26px rgba(22, 104, 255, 0.42);
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+
+.lp-submit:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 32px rgba(22, 104, 255, 0.52);
+}
+
+.lp-submit::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -60%;
+  width: 40%;
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.35), transparent);
+  transform: skewX(-18deg);
+  animation: lp-shine 3.6s ease-in-out infinite;
+}
+
+@keyframes lp-shine {
+  0% { left: -60%; }
+  55%, 100% { left: 130%; }
+}
+
+.lp-tip {
+  margin: 1.15rem 0 0;
+  font-size: 0.75rem;
+  line-height: 1.7;
+  color: var(--pf-nav-ink-mute);
+  text-align: center;
+}
+
+/* 演示账号 */
+.lp-demo {
+  margin-top: 1.1rem;
+  padding-top: 1.05rem;
+  border-top: 1px dashed rgba(94, 148, 235, 0.28);
+}
+
+.lp-demo-title {
+  font-size: 0.75rem;
+  color: #9fb8dd;
+  margin-bottom: 0.6rem;
+  letter-spacing: 0.06em;
+}
+
+.lp-demo-chips {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  gap: 0.5rem;
+}
+
+.lp-demo-chip {
+  text-align: left;
+  padding: 0.5rem 0.7rem;
+  border-radius: 10px;
+  cursor: pointer;
+  color: #dbe8ff;
+  background: rgba(22, 104, 255, 0.1);
+  border: 1px solid rgba(94, 148, 235, 0.24);
+  transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.lp-demo-chip:hover {
+  background: rgba(22, 104, 255, 0.22);
+  border-color: var(--pf-blue-line);
+  transform: translateY(-1px);
+}
+
+.lp-demo-role {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #fff;
+}
+
+.lp-demo-pair {
+  display: block;
+  font-size: 0.6875rem;
+  color: #8ea6cc;
+  margin-top: 0.15rem;
+  word-break: break-all;
+}
+
+/* 卡片下方安全说明 */
+.lp-secure {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.75rem;
+  color: #8ea6cc;
+}
+
+.lp-secure .i {
+  width: 15px;
+  height: 15px;
+  color: var(--pf-cyan);
+  flex: 0 0 auto;
+}
+
+.lp-foot {
+  text-align: center;
+  font-size: 0.75rem;
+  color: #5f789f;
+  line-height: 1.9;
+}
+
+@media (max-width: 959.98px) {
+  .lp-hero {
+    padding-top: 1rem;
+  }
+
+  .lp-caps {
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+}
+
+@media (max-width: 575.98px) {
+  .lp-layout {
+    padding: 1.25rem;
+  }
+
+  .lp-radar {
+    width: 210px;
+    height: 210px;
+    opacity: 0.35;
+  }
+
+  .lp-metrics {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+/* 图标基类 */
+.i {
+  display: block;
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lp-glow,
+  .lp-radar-sweep,
+  .lp-beam,
+  .lp-submit::after {
+    animation: none;
+  }
+
+  .app-flyout,
+  .lp-cap,
+  .app-nav-link {
+    transition: none;
+  }
+}
+
+/* ============================================================
+   五、数据层：统计条 + 轻量列表（作用于内容区所有表格）
+   设计目标：先统计后明细；表格去厚重底色，改用「留白 + 细线 + 色条」表达侧重
+   ============================================================ */
+
+:root {
+  --pf-ink: #172033;
+  --pf-ink-2: #5b6880;
+  --pf-ink-3: #93a0b8;
+  --pf-hair: #eef1f7;
+  --pf-hair-2: #e3e9f4;
+  --pf-panel: #fff;
+  --pf-tint: #f6f9ff;
+  --pf-high: #e5484d;
+  --pf-mid: #f5a524;
+  --pf-low: #17a97a;
+  --pf-info: #1668ff;
+}
+
+/* —— 面板：替代 card-soft + shadow-sm 的厚重感 —— */
+.pf-panel {
+  background: var(--pf-panel);
+  border: 1px solid var(--pf-hair-2);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(23, 32, 51, 0.04);
+  overflow: hidden;
+}
+
+.pf-panel + .pf-panel {
+  margin-top: 1rem;
+}
+
+.pf-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 1.1rem;
+  border-bottom: 1px solid var(--pf-hair);
+  background: linear-gradient(180deg, #fcfdff 0%, #fff 100%);
+}
+
+.pf-panel-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--pf-ink);
+  letter-spacing: 0.01em;
+}
+
+.pf-panel-title::before {
+  content: "";
+  width: 3px;
+  height: 15px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--pf-info), #6ea8ff);
+}
+
+.pf-panel-title .pf-count {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--pf-ink-2);
+  background: var(--pf-tint);
+  border: 1px solid var(--pf-hair-2);
+  border-radius: 999px;
+  padding: 0.05rem 0.45rem;
+}
+
+.pf-panel-tools {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.pf-panel-note {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--pf-ink-3);
+}
+
+/* 面板内容区：仅非表格页（图表 / 传感器面板）使用，表格页直接铺满 */
+.pf-panel-body {
+  padding: 0.9rem 1.1rem 1.1rem;
+}
+
+.pf-panel-body > .pf-stat-strip {
+  margin-bottom: 0.9rem;
+}
+
+.sensor-chart {
+  width: 100%;
+  height: 240px;
+}
+
+/* —— 统计条：一行读完，主指标加重 —— */
+.pf-stat-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 1px;
+  background: var(--pf-hair);
+  border: 1px solid var(--pf-hair-2);
+  border-radius: 14px;
+  overflow: hidden;
+  margin-bottom: 1rem;
+}
+
+.pf-stat {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.9rem 1.05rem 0.95rem;
+  background: #fff;
+  transition: background-color 0.18s ease;
+}
+
+.pf-stat:hover {
+  background: var(--pf-tint);
+}
+
+.pf-stat-k {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--pf-ink-2);
+  letter-spacing: 0.02em;
+}
+
+.pf-stat-v {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+  font-size: 1.625rem;
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--pf-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-stat-v > span {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--pf-ink-3);
+}
+
+.pf-stat-note {
+  font-size: 0.6875rem;
+  color: var(--pf-ink-3);
+}
+
+/* 主指标：左侧色条 + 放大数字，制造「侧重感」 */
+.pf-stat--lead {
+  background: linear-gradient(180deg, #f2f7ff 0%, #fff 90%);
+}
+
+.pf-stat--lead::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  background: var(--pf-info);
+}
+
+.pf-stat--lead .pf-stat-v {
+  font-size: 2rem;
+  color: var(--pf-info);
+}
+
+.pf-stat--high::before { background: var(--pf-high); }
+.pf-stat--high .pf-stat-v { color: var(--pf-high); }
+.pf-stat--warn::before { background: var(--pf-mid); }
+.pf-stat--warn .pf-stat-v { color: #c97f0d; }
+.pf-stat--ok::before { background: var(--pf-low); }
+.pf-stat--ok .pf-stat-v { color: var(--pf-low); }
+
+.pf-stat--lead::before,
+.pf-stat--high::before,
+.pf-stat--warn::before,
+.pf-stat--ok::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+}
+
+/* —— 表格：细线 + 呼吸感，去掉整行底色 —— */
+.app-main-inner table.table {
+  --bs-table-bg: transparent;
+  --bs-table-color: var(--pf-ink);
+  --bs-table-striped-bg: transparent;
+  --bs-table-hover-bg: var(--pf-tint);
+  --bs-table-hover-color: var(--pf-ink);
+  --bs-table-border-color: var(--pf-hair);
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
+/* 中和 Bootstrap 的行强调色（整行粉底是「厚重」的主要来源） */
+.app-main-inner table.table tbody tr.table-danger > *,
+.app-main-inner table.table tbody tr.table-warning > *,
+.app-main-inner table.table tbody tr.table-active > * {
+  --bs-table-bg-type: transparent;
+  background-color: transparent;
+}
+
+.app-main-inner table.table thead th,
+.app-main-inner table.table.table-light > th,
+.app-main-inner table.table > thead th.table-light {
+  --bs-table-bg: transparent;
+  background: #fbfcfe;
+  color: var(--pf-ink-2);
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--pf-hair-2);
+  padding: 0.6rem 0.75rem;
+}
+
+.app-main-inner table.table thead th:first-child,
+.app-main-inner table.table tbody td:first-child {
+  padding-left: 1rem;
+}
+
+.app-main-inner table.table thead th:last-child,
+.app-main-inner table.table tbody td:last-child {
+  padding-right: 1rem;
+}
+
+.app-main-inner table.table tbody td {
+  color: var(--pf-ink);
+  border-bottom: 1px solid var(--pf-hair);
+  padding: 0.6rem 0.75rem;
+  vertical-align: middle;
+}
+
+.app-main-inner table.table.table-sm tbody td {
+  padding: 0.5rem 0.7rem;
+}
+
+.app-main-inner table.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.app-main-inner table.table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.app-main-inner table.table tbody tr:hover > td {
+  background: var(--pf-tint);
+}
+
+/* 数字列统一等宽，便于纵向比对 */
+.pf-num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum";
+}
+
+/* 主/次单元格：一行主信息 + 一行弱信息，替代拆成两列的冗余 */
+.pf-cell-main {
+  display: block;
+  font-weight: 600;
+  color: var(--pf-ink);
+}
+
+.pf-cell-sub {
+  display: block;
+  margin-top: 0.1rem;
+  font-size: 0.6875rem;
+  color: var(--pf-ink-3);
+}
+
+.pf-id {
+  font-size: 0.6875rem;
+  color: var(--pf-ink-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 风险等级：用左侧色条 + 文字，不再用整行底色 */
+.pf-risk {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-weight: 600;
+  font-size: 0.75rem;
+  color: var(--pf-ink-2);
+  white-space: nowrap;
+}
+
+.pf-risk::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.pf-risk--high { color: var(--pf-high); }
+.pf-risk--medium { color: #c97f0d; }
+.pf-risk--low { color: var(--pf-low); }
+
+tr.pf-row--high > td:first-child {
+  box-shadow: inset 3px 0 0 var(--pf-high);
+}
+
+tr.pf-row--medium > td:first-child {
+  box-shadow: inset 3px 0 0 var(--pf-mid);
+}
+
+tr.pf-row--high:hover > td:first-child,
+tr.pf-row--medium:hover > td:first-child {
+  background: var(--pf-tint);
+}
+
+/* 标签：浅底描边小胶囊，替代 Bootstrap 实心 badge */
+.pf-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.6;
+  border-radius: 6px;
+  white-space: nowrap;
+  color: var(--pf-ink-2);
+  background: #f3f5f9;
+  border: 1px solid var(--pf-hair-2);
+}
+
+.pf-tag--info { color: #0b57e0; background: #eef4ff; border-color: #d8e5ff; }
+.pf-tag--high { color: #c0262b; background: #fdf0f0; border-color: #f6d9da; }
+.pf-tag--warn { color: #9a6410; background: #fef7e9; border-color: #f8e5bd; }
+.pf-tag--ok { color: #0e7a58; background: #ecf9f4; border-color: #cfeee1; }
+.pf-tag--mute { color: var(--pf-ink-3); background: #f7f8fb; border-color: var(--pf-hair-2); }
+
+/* 操作列：ghost 文字按钮，去掉三层描边按钮的拥挤感 */
+.pf-act {
+  border: 0;
+  background: transparent;
+  padding: 0.2rem 0.5rem;
+  margin: 0 -0.1rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--pf-info);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.pf-act:hover {
+  background: #eef4ff;
+  color: #0b4fc4;
+}
+
+.pf-act--warn { color: #b4780f; }
+.pf-act--warn:hover { background: #fef7e9; color: #8f5f0b; }
+.pf-act--mute { color: var(--pf-ink-3); }
+.pf-act--mute:hover { background: #f4f6fa; color: var(--pf-ink-2); }
+
+.pf-act + .pf-act {
+  position: relative;
+}
+
+.pf-act-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+/* 空态 */
+.pf-empty {
+  padding: 2.25rem 1rem;
+  text-align: center;
+  color: var(--pf-ink-3);
+  font-size: 0.8125rem;
+}
+
+/* 筛选条：与面板融为一体，不再单独占一张灰卡 */
+.pf-filter {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  padding: 0.7rem 1.1rem;
+  background: #fbfcfe;
+  border-bottom: 1px solid var(--pf-hair);
+}
+
+.pf-filter .form-control,
+.pf-filter .form-select {
+  width: auto;
+  min-width: 132px;
+  font-size: 0.8125rem;
+  border-color: var(--pf-hair-2);
+  border-radius: 8px;
+  padding: 0.35rem 0.6rem;
+  background-color: #fff;
+}
+
+.pf-filter .form-control:focus,
+.pf-filter .form-select:focus {
+  border-color: #9dc0ff;
+  box-shadow: 0 0 0 3px rgba(22, 104, 255, 0.12);
+}
+
+/* 页内主标题：收敛成轻量一行，把视觉重量让给数据 */
+.pf-page-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+
+.pf-page-head h1 {
+  margin: 0;
+  font-size: 1.1875rem;
+  font-weight: 700;
+  color: var(--pf-ink);
+  letter-spacing: 0.01em;
+}
+
+.pf-page-head p {
+  margin: 0.25rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--pf-ink-2);
+}
+
+.pf-page-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+/* 自动注入的层级页头：分组 › 模块 › 页面，体现从宏观到微观 */
+.pf-crumb {
+  margin: 0 0 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--pf-ink-3);
+}
+
+/* 页面自带页头时隐藏自动页头，避免重复 */
+.app-main-inner:has(.pf-page-head:not(.pf-page-head--auto)) > .pf-page-head--auto {
+  display: none;
+}
+
+/* 轻量按钮变体（与 pf-act 同一气质，用于工具条） */
+.pf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 1px solid var(--pf-hair-2);
+  background: #fff;
+  color: var(--pf-ink-2);
+  border-radius: 8px;
+  padding: 0.34rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.pf-btn:hover {
+  border-color: #9dc0ff;
+  color: var(--pf-info);
+  background: #f7faff;
+}
+
+.pf-btn--primary {
+  border-color: var(--pf-info);
+  background: var(--pf-info);
+  color: #fff;
+}
+
+.pf-btn--primary:hover {
+  background: #0b57e0;
+  border-color: #0b57e0;
+  color: #fff;
+}
+
+.pf-btn--warn {
+  border-color: #f0d9a8;
+  background: #fffaf0;
+  color: #9a6410;
+}
+
+.pf-btn--warn:hover {
+  background: #fef4e2;
+  border-color: #e8c37c;
+  color: #8f5f0b;
+}
+
+.pf-btn .i {
+  width: 14px;
+  height: 14px;
+}
+
+/* —— 面板内二级小节：把长面板切成可读的两段 —— */
+.pf-sub-head {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  margin: 1.15rem 0 0.5rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--pf-hair);
+}
+
+.pf-sub-head h3 {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pf-ink);
+  letter-spacing: 0.01em;
+}
+
+/* —— 联动提醒：列表化但不用表格，避免与主表抢视觉重量 —— */
+.pf-inbox-line {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.6rem 0.25rem;
+  border-bottom: 1px solid var(--pf-hair);
+}
+
+.pf-inbox-line:last-child {
+  border-bottom: none;
+}
+
+.pf-inbox-line:hover {
+  background: var(--pf-tint);
+}
+
+/* —— 风险区域排行：序号做视觉锚点，替代原本加粗行内文字 —— */
+.pf-rank-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--pf-hair);
+  list-style: none;
+}
+
+.pf-rank-item:last-child {
+  border-bottom: none;
+}
+
+#admin-top5-risk-list {
+  list-style: none;
+  padding-left: 0;
+  margin-bottom: 0;
+}
+
+.pf-rank-no {
+  flex: none;
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-top: 0.1rem;
+  border-radius: 0.375rem;
+  background: #f1f4f9;
+  color: var(--pf-ink-3);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.pf-rank-no--top {
+  background: #eef4ff;
+  color: var(--pf-info);
+}
+
+.pf-rank-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+/* —— 行内展开区：淡蓝底 + 左侧色条，取代原本的白底大内边距 —— */
+.pf-expand {
+  background: var(--pf-tint);
+  border-left: 3px solid var(--pf-info);
+  border-radius: 0 0.5rem 0.5rem 0;
+  padding: 0.85rem 1rem 0.95rem 1.1rem;
+  margin: 0.15rem 0.75rem 0.6rem 0;
+}
+
+.pf-expand-title {
+  margin: 0 0 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--pf-info);
+}
+
+.pf-expand-k {
+  display: inline-block;
+  min-width: 3.5em;
+  margin-right: 0.4rem;
+  color: var(--pf-ink-3);
+  font-size: 0.75rem;
+}
+
+/* —— 分页：文字胶囊，去掉描边按钮组 —— */
+.pf-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem !important;
+}
+
+.pf-pager-info {
+  color: var(--pf-ink-2);
+  font-size: 0.75rem;
+}
+
+.pf-pager-info strong {
+  color: var(--pf-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.pf-pager-nums {
+  display: flex;
+  align-items: center;
+  gap: 0.2rem;
+  flex-wrap: wrap;
+}
+
+.pf-page {
+  border: none;
+  background: transparent;
+  min-width: 1.9rem;
+  height: 1.75rem;
+  padding: 0 0.5rem;
+  border-radius: 0.375rem;
+  color: var(--pf-ink-2);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+  transition: background 0.15s, color 0.15s;
+}
+
+.pf-page:hover:not(:disabled) {
+  background: #eef4ff;
+  color: var(--pf-info);
+}
+
+.pf-page.is-active {
+  background: rgba(22, 104, 255, 0.1);
+  color: var(--pf-info);
+  font-weight: 600;
+}
+
+.pf-page:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.pf-page-gap {
+  color: var(--pf-ink-3);
+  font-size: 0.75rem;
+  padding: 0 0.1rem;
+}
+
+@media (max-width: 767.98px) {
+  .pf-stat-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .pf-stat-v {
+    font-size: 1.375rem;
+  }
+
+  .pf-stat--lead .pf-stat-v {
+    font-size: 1.625rem;
+  }
+
+  .app-main-inner table.table {
+    font-size: 0.75rem;
+  }
+
+  .pf-btn {
+    min-height: 44px;
+    padding-left: 0.875rem;
+    padding-right: 0.875rem;
+  }
+}
+
+/* ============================================================
+   全局统一层：把尚未逐页改造的 Bootstrap 原生组件收敛到 pf 语言
+   作用域限定 .app-main-inner，不影响登录页与驾驶舱大屏
+   目标：分组不再「传统 card」、按钮不再「原生 btn」、全站对齐一致
+   ============================================================ */
+
+/* —— 垂直节奏：所有卡片/面板使用同一间距，消除忽大忽小的留白 —— */
+.app-main-inner .row {
+  --bs-gutter-y: 1rem;
+}
+
+.app-main-inner .card.mb-2,
+.app-main-inner .card.mb-3,
+.app-main-inner .card.mb-4,
+.app-main-inner .card.mb-5,
+.app-main-inner .pf-panel.mb-2,
+.app-main-inner .pf-panel.mb-3,
+.app-main-inner .pf-panel.mb-4,
+.app-main-inner .pf-panel.mb-5 {
+  margin-bottom: 1rem !important;
+}
+
+/* —— 卡片 = 面板：同圆角、同描边、同底色，去掉多层阴影 —— */
+.app-main-inner .card {
+  background: var(--pf-panel);
+  border: 1px solid var(--pf-hair-2);
+  border-radius: 14px;
+  box-shadow: 0 1px 2px rgba(23, 32, 51, 0.04) !important;
+  overflow: hidden;
+}
+
+.app-main-inner .card + .card {
+  margin-top: 1rem;
+}
+
+.app-main-inner .card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  padding: 0.85rem 1.1rem;
+  background: linear-gradient(180deg, #fcfdff 0%, #fff 100%);
+  border-bottom: 1px solid var(--pf-hair);
+}
+
+/* 未使用 pf-panel-title 的老卡片，补上同款标题重音条 */
+.app-main-inner .card-header:not(:has(.pf-panel-title))::before {
+  content: "";
+  flex: none;
+  width: 3px;
+  height: 15px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--pf-info), #6ea8ff);
+}
+
+.app-main-inner .card-header .card-title,
+.app-main-inner .card-header h1,
+.app-main-inner .card-header h2,
+.app-main-inner .card-header h3,
+.app-main-inner .card-header h4,
+.app-main-inner .card-header h5,
+.app-main-inner .card-header h6 {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--pf-ink);
+  letter-spacing: 0.01em;
+  line-height: 1.4;
+}
+
+.app-main-inner .card-body {
+  padding: 1rem 1.1rem 1.1rem;
+}
+
+.app-main-inner .card-body > .pf-stat-strip {
+  margin-bottom: 0.9rem;
+}
+
+.app-main-inner .card-footer {
+  padding: 0.7rem 1.1rem;
+  background: #fcfdff;
+  border-top: 1px solid var(--pf-hair);
+}
+
+/* —— 章节小标题：与页头形成 1 级 / 2 级层次，不再各自为政 —— */
+.app-main-inner h1 {
+  font-size: 1.1875rem;
+  font-weight: 700;
+  color: var(--pf-ink);
+}
+
+.app-main-inner h2,
+.app-main-inner h3 {
+  font-size: 0.9375rem;
+  font-weight: 650;
+  color: var(--pf-ink);
+}
+
+.app-main-inner h4,
+.app-main-inner h5,
+.app-main-inner h6 {
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--pf-ink);
+}
+
+/* —— 按钮：全部收进 pf-btn 气质，尺寸与圆角一致 —— */
+.app-main-inner .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border: 1px solid var(--pf-hair-2);
+  background: #fff;
+  color: var(--pf-ink-2);
+  border-radius: 8px;
+  padding: 0.34rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.5;
+  transition: all 0.15s ease;
+}
+
+.app-main-inner .btn:hover {
+  border-color: #9dc0ff;
+  color: var(--pf-info);
+  background: #f7faff;
+}
+
+.app-main-inner .btn:focus-visible {
+  outline: 2px solid rgba(22, 104, 255, 0.35);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+.app-main-inner .btn-sm {
+  padding: 0.24rem 0.6rem;
+  font-size: 0.75rem;
+  border-radius: 7px;
+}
+
+.app-main-inner .btn-lg {
+  padding: 0.5rem 1.1rem;
+  font-size: 0.9375rem;
+}
+
+.app-main-inner .btn .i {
+  width: 14px;
+  height: 14px;
+}
+
+.app-main-inner .btn-primary {
+  border-color: var(--pf-info);
+  background: var(--pf-info);
+  color: #fff;
+}
+
+.app-main-inner .btn-primary:hover {
+  background: #0b57e0;
+  border-color: #0b57e0;
+  color: #fff;
+}
+
+.app-main-inner .btn-outline-primary {
+  border-color: #cddffc;
+  background: #fff;
+  color: var(--pf-info);
+}
+
+.app-main-inner .btn-outline-primary:hover {
+  background: #f2f7ff;
+  border-color: #9dc0ff;
+  color: #0b57e0;
+}
+
+.app-main-inner .btn-success,
+.app-main-inner .btn-outline-success {
+  border-color: #cfeee1;
+  background: #f2fbf7;
+  color: #0e7a58;
+}
+
+.app-main-inner .btn-success:hover,
+.app-main-inner .btn-outline-success:hover {
+  background: #ecf9f4;
+  border-color: #a8dcc6;
+  color: #0b6349;
+}
+
+.app-main-inner .btn-warning,
+.app-main-inner .btn-outline-warning {
+  border-color: #f8e5bd;
+  background: #fef7e9;
+  color: #9a6410;
+}
+
+.app-main-inner .btn-warning:hover,
+.app-main-inner .btn-outline-warning:hover {
+  background: #fdf1dd;
+  border-color: #eccf94;
+  color: #8f5f0b;
+}
+
+.app-main-inner .btn-danger,
+.app-main-inner .btn-outline-danger {
+  border-color: #f6d9da;
+  background: #fdf0f0;
+  color: #c0262b;
+}
+
+.app-main-inner .btn-danger:hover,
+.app-main-inner .btn-outline-danger:hover {
+  background: #fbe8e9;
+  border-color: #eebcbd;
+  color: #a51f24;
+}
+
+.app-main-inner .btn-secondary,
+.app-main-inner .btn-outline-secondary {
+  border-color: var(--pf-hair-2);
+  background: #f7f8fb;
+  color: var(--pf-ink-2);
+}
+
+.app-main-inner .btn-secondary:hover,
+.app-main-inner .btn-outline-secondary:hover {
+  background: #eef1f7;
+  border-color: #d3dbe9;
+  color: var(--pf-ink);
+}
+
+.app-main-inner .btn-close {
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0.4rem;
+  border-radius: 7px;
+  opacity: 0.55;
+}
+
+.app-main-inner .btn-close:hover {
+  opacity: 1;
+  background-color: var(--pf-hair);
+}
+
+/* —— 徽标：统一成 pf-tag 的描边胶囊，去掉实心大色块 —— */
+.app-main-inner .badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.5rem;
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border-radius: 999px;
+  border: 1px solid var(--pf-hair-2);
+  background: #f7f8fb;
+  color: var(--pf-ink-2);
+}
+
+.app-main-inner .badge.text-bg-danger,
+.app-main-inner .badge.bg-danger {
+  color: #c0262b;
+  background: #fdf0f0;
+  border-color: #f6d9da;
+}
+
+.app-main-inner .badge.text-bg-warning,
+.app-main-inner .badge.bg-warning {
+  color: #9a6410;
+  background: #fef7e9;
+  border-color: #f8e5bd;
+}
+
+.app-main-inner .badge.text-bg-success,
+.app-main-inner .badge.bg-success {
+  color: #0e7a58;
+  background: #ecf9f4;
+  border-color: #cfeee1;
+}
+
+.app-main-inner .badge.text-bg-primary,
+.app-main-inner .badge.bg-primary,
+.app-main-inner .badge.text-bg-info,
+.app-main-inner .badge.bg-info {
+  color: #0b57e0;
+  background: #eef4ff;
+  border-color: #d8e5ff;
+}
+
+.app-main-inner .badge.text-bg-secondary,
+.app-main-inner .badge.bg-secondary {
+  color: var(--pf-ink-3);
+  background: #f7f8fb;
+  border-color: var(--pf-hair-2);
+}
+
+.app-main-inner .badge.text-bg-light,
+.app-main-inner .badge.bg-light {
+  color: var(--pf-ink-2);
+  background: #f7f8fb;
+  border-color: var(--pf-hair-2);
+}
+
+/* —— 分组切换：nav-pills / nav-tabs 统一为分段控件 —— */
+.app-main-inner .nav-pills,
+.app-main-inner .pf-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+  padding: 3px;
+  background: var(--pf-tint);
+  border: 1px solid var(--pf-hair-2);
+  border-radius: 10px;
+}
+
+.app-main-inner .nav-pills .nav-link,
+.app-main-inner .pf-tabs > button,
+.app-main-inner .pf-tabs > a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 0;
+  background: transparent;
+  border-radius: 7px;
+  padding: 0.3rem 0.8rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pf-ink-2);
+  transition: all 0.15s ease;
+}
+
+.app-main-inner .nav-pills .nav-link:hover,
+.app-main-inner .pf-tabs > button:hover,
+.app-main-inner .pf-tabs > a:hover {
+  color: var(--pf-info);
+  background: rgba(255, 255, 255, 0.7);
+}
+
+.app-main-inner .nav-pills .nav-link.active,
+.app-main-inner .pf-tabs > .active {
+  background: #fff;
+  color: var(--pf-info);
+  box-shadow: 0 1px 2px rgba(23, 32, 51, 0.08);
+}
+
+.app-main-inner .nav-tabs {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  flex-wrap: wrap;
+  border-bottom: 1px solid var(--pf-hair-2);
+}
+
+.app-main-inner .nav-tabs .nav-item {
+  margin-bottom: 0;
+}
+
+.app-main-inner .nav-tabs .nav-link {
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  padding: 0.45rem 0.1rem;
+  margin-bottom: -1px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--pf-ink-2);
+  background: transparent;
+}
+
+.app-main-inner .nav-tabs .nav-link:hover {
+  color: var(--pf-info);
+  border-bottom-color: #cddffc;
+}
+
+.app-main-inner .nav-tabs .nav-link.active {
+  color: var(--pf-info);
+  border-bottom-color: var(--pf-info);
+  background: transparent;
+}
+
+.app-main-inner .tab-content {
+  padding-top: 0.9rem;
+}
+
+/* —— 表单控件：与按钮同高同圆角，行内筛选器不再错位 —— */
+.app-main-inner .form-control,
+.app-main-inner .form-select {
+  border: 1px solid var(--pf-hair-2);
+  border-radius: 8px;
+  background-color: #fff;
+  color: var(--pf-ink);
+  font-size: 0.8125rem;
+  padding: 0.36rem 0.65rem;
+  min-height: 2.05rem;
+}
+
+.app-main-inner .form-control:focus,
+.app-main-inner .form-select:focus {
+  border-color: #9dc0ff;
+  box-shadow: 0 0 0 3px rgba(22, 104, 255, 0.1);
+}
+
+.app-main-inner .form-control-sm,
+.app-main-inner .form-select-sm {
+  min-height: 1.8rem;
+  padding: 0.24rem 0.55rem;
+  font-size: 0.75rem;
+}
+
+.app-main-inner .form-label {
+  margin-bottom: 0.3rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--pf-ink-2);
+}
+
+.app-main-inner .input-group-text {
+  border: 1px solid var(--pf-hair-2);
+  background: var(--pf-tint);
+  color: var(--pf-ink-2);
+  font-size: 0.8125rem;
+  border-radius: 8px;
+}
+
+.app-main-inner .form-check-input:checked {
+  background-color: var(--pf-info);
+  border-color: var(--pf-info);
+}
+
+/* —— 列表组：去掉默认描边，改为分隔线式 —— */
+.app-main-inner .list-group {
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.app-main-inner .list-group-item {
+  border-color: var(--pf-hair);
+  padding: 0.6rem 0.9rem;
+  font-size: 0.8125rem;
+  color: var(--pf-ink);
+}
+
+.app-main-inner .list-group-item.active {
+  background: var(--pf-tint);
+  border-color: #d8e5ff;
+  color: var(--pf-info);
+  font-weight: 600;
+}
+
+/* —— 分割线 / 提示条 / 进度条 降噪 —— */
+.app-main-inner hr {
+  opacity: 1;
+  border-top: 1px solid var(--pf-hair);
+  margin: 1rem 0;
+}
+
+.app-main-inner .alert {
+  border: 1px solid var(--pf-hair-2);
+  border-radius: 10px;
+  padding: 0.7rem 0.9rem;
+  font-size: 0.8125rem;
+  background: var(--pf-tint);
+  color: var(--pf-ink-2);
+}
+
+.app-main-inner .alert-danger {
+  background: #fdf0f0;
+  border-color: #f6d9da;
+  color: #c0262b;
+}
+
+.app-main-inner .alert-warning {
+  background: #fef7e9;
+  border-color: #f8e5bd;
+  color: #9a6410;
+}
+
+.app-main-inner .alert-success {
+  background: #ecf9f4;
+  border-color: #cfeee1;
+  color: #0e7a58;
+}
+
+.app-main-inner .progress {
+  background: var(--pf-hair);
+  border-radius: 999px;
+  height: 6px;
+}
+
+.app-main-inner .progress-bar {
+  background: var(--pf-info);
+}
+
+@media (max-width: 767.98px) {
+  .app-main-inner .card-body {
+    padding: 0.85rem 0.9rem 0.95rem;
+  }
+
+  .app-main-inner .card-header {
+    padding: 0.7rem 0.9rem;
+  }
+
+  .app-main-inner .nav-pills .nav-link {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.8125rem;
+  }
+}
+
+/* ============================================================
+   全局统一层 · 补充：页面级章节标题 / 首页大统计条 / 入口磁贴
+   ============================================================ */
+
+/* 页面内一级分区标题（统计 → 图表 → 明细），取代散落的 h6 fw-bold */
+.app-main-inner .pf-sec-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 1.4rem 0 0.7rem;
+  font-size: 0.9375rem;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  color: var(--pf-ink);
+}
+
+.app-main-inner .pf-sec-title::before {
+  content: "";
+  flex: none;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, var(--pf-info), #6ea8ff);
+}
+
+.app-main-inner .pf-sec-title + .row,
+.app-main-inner .pf-sec-title + .pf-panel {
+  margin-top: 0;
+}
+
+/* 首页 / 监控首屏的大号统计条：数字更突出，与下方明细形成主次 */
+.app-main-inner .pf-stat-strip--hero .pf-stat {
+  padding: 0.95rem 1.1rem;
+}
+
+.app-main-inner .pf-stat-strip--hero .pf-stat-v {
+  font-size: 1.65rem;
+  line-height: 1.15;
+}
+
+.app-main-inner .pf-stat-strip--hero .pf-stat-v > span {
+  font-size: inherit;
+}
+
+/* 入口磁贴（系统设置 / 快捷入口）：统一描边、悬停位移与图标位 */
+.app-main-inner .pf-tile {
+  display: block;
+  height: 100%;
+  padding: 0.95rem 1.05rem;
+  border: 1px solid var(--pf-hair-2);
+  border-radius: 12px;
+  background: var(--pf-panel);
+  text-decoration: none;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
+}
+
+.app-main-inner .pf-tile:hover {
+  border-color: #9dc0ff;
+  box-shadow: 0 6px 18px rgba(22, 104, 255, 0.1);
+  transform: translateY(-1px);
+}
+
+.app-main-inner .pf-tile-title {
+  margin: 0 0 0.2rem;
+  font-size: 0.875rem;
+  font-weight: 650;
+  color: var(--pf-ink);
+}
+
+.app-main-inner .pf-tile-desc {
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--pf-ink-3);
+  line-height: 1.5;
+}
+
+/* 卡片式列表项（知识库推荐 / 收件箱）去掉 Bootstrap 厚重描边 */
+.app-main-inner .kb-rec-card,
+.app-main-inner .settings-tile {
+  border-radius: 12px;
+}
+
+@media (max-width: 767.98px) {
+  .app-main-inner .pf-stat-strip--hero .pf-stat-v {
+    font-size: 1.35rem;
+  }
+
+  .app-main-inner .pf-sec-title {
+    margin: 1.1rem 0 0.6rem;
+  }
+}

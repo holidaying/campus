@@ -43,34 +43,67 @@
       .replace(/"/g, "&quot;");
   }
 
+  function shortTime(v) {
+    if (v == null || String(v).trim() === "") return "—";
+    return window.PF ? window.PF.time(v) : String(v).replace("T", " ").slice(0, 16);
+  }
+
+  function setNum(id, v) {
+    const el = qs(id);
+    if (el) el.textContent = v;
+  }
+
+  function renderStats(list) {
+    const now = Date.now();
+    let day = 0, week = 0, located = 0, last = "";
+    list.forEach((it) => {
+      const ts = String(it.created_at || "");
+      if (ts > last) last = ts;
+      const t = Date.parse(ts.replace(" ", "T"));
+      if (!Number.isNaN(t)) {
+        const age = now - t;
+        if (age >= 0 && age <= 86400000) day += 1;
+        if (age >= 0 && age <= 7 * 86400000) week += 1;
+      }
+      if (it.ble_zone_text || it.ble_zone || it.latitude != null) located += 1;
+    });
+    setNum("seStatTotal", list.length);
+    setNum("seStatDay", day);
+    setNum("seStatWeek", week);
+    setNum("seStatLocated", located);
+    setNum("seStatLast", last ? shortTime(last) : "—");
+    setNum("studentEmCount", list.length + " 条");
+  }
+
   function renderRows(items) {
     const tb = qs("studentAlarmRows");
     if (!tb) return;
     const list = Array.isArray(items) ? items : [];
+    const empty = qs("studentEmEmpty");
+    renderStats(list);
     if (!list.length) {
-      tb.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">暂无记录</td></tr>';
+      tb.innerHTML = "";
+      if (empty) empty.classList.remove("d-none");
       return;
     }
+    if (empty) empty.classList.add("d-none");
     tb.innerHTML = list
       .map((it) => {
-        const when = esc(it.created_at || "");
-        const zone = esc(it.ble_zone_text || "—");
-        const gps = esc(fmtGps(it.latitude, it.longitude));
-        const msg = esc(it.message || "—");
+        const zone = String(it.ble_zone_text || it.ble_zone || "").trim();
+        const gps = fmtGps(it.latitude, it.longitude);
+        const loc =
+          '<div class="pf-cell-sub text-end">' +
+          (zone ? "蓝牙区域：" + esc(zone) : "无蓝牙区域") +
+          "</div>" +
+          '<div class="pf-cell-sub text-end">' +
+          (gps === "—" ? "无卫星坐标" : "卫星坐标：" + esc(gps)) +
+          "</div>";
         return (
-          '<tr>' +
-          '<td class="ps-3 small text-muted">' +
-          when +
-          "</td>" +
-          "<td>" +
-          zone +
-          "</td>" +
-          '<td class="small text-muted">' +
-          gps +
-          "</td>" +
-          "<td>" +
-          msg +
-          "</td>" +
+          "<tr>" +
+          '<td><span class="pf-id">#' + esc(it.id != null ? it.id : "—") + "</span></td>" +
+          "<td>" + esc(shortTime(it.created_at)) + "</td>" +
+          '<td><div class="pf-cell-main">' + esc(it.message || "未填写说明") + "</div></td>" +
+          '<td class="text-end text-nowrap">' + loc + "</td>" +
           "</tr>"
         );
       })
@@ -79,7 +112,15 @@
 
   async function loadMine() {
     const data = await apiGet("/api/student/emergency_alarm/mine?limit=20");
-    renderRows(((data || {}).data || {}).items || []);
+    const root = data || {};
+    renderRows(root.items || (root.data && root.data.items) || []);
+  }
+
+  function setHint(hint, text, tone) {
+    if (!hint) return;
+    hint.textContent = text;
+    hint.classList.remove("text-danger", "text-success");
+    if (tone) hint.classList.add(tone);
   }
 
   async function sendAlarm() {
@@ -87,15 +128,16 @@
     const hint = qs("studentAlarmHint");
     const msgEl = qs("studentAlarmMessage");
     if (btn) btn.disabled = true;
-    if (hint) hint.textContent = "发送中…";
+    setHint(hint, "发送中…", "");
     try {
       const message = msgEl ? String(msgEl.value || "").trim() : "";
       const res = await apiPost("/api/student/emergency_alarm", { message });
-      if (hint) hint.textContent = "已发送（编号 " + String(res.alarm_id || "") + "）";
+      const rid = res.id != null ? res.id : res.alarm_id;
+      setHint(hint, "已发送，编号 " + String(rid != null ? rid : "—") + "，安保已接收", "text-success");
       if (msgEl) msgEl.value = "";
       await loadMine();
     } catch (e) {
-      if (hint) hint.textContent = "发送失败：" + (e && e.message ? e.message : "请求失败");
+      setHint(hint, "发送失败：" + (e && e.message ? e.message : "请求失败"), "text-danger");
     } finally {
       if (btn) btn.disabled = false;
     }
@@ -105,8 +147,8 @@
     const btn = qs("studentAlarmBtn");
     const refresh = qs("studentAlarmRefresh");
     if (btn) btn.addEventListener("click", () => sendAlarm());
-    if (refresh) refresh.addEventListener("click", () => loadMine());
-    loadMine().catch(() => {});
+    if (refresh) refresh.addEventListener("click", () => loadMine().catch(() => renderRows([])));
+    loadMine().catch(() => renderRows([]));
   });
 })();
 

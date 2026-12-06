@@ -1,65 +1,112 @@
 {% extends "base.html" %}
-{% block title %}一键紧急报警 · 学生端{% endblock %}
-
+{% block title %}一键紧急报警{% endblock %}
 {% block content %}
-<div class="card card-soft border-0 shadow-sm mb-3">
-  <div class="card-body p-4">
-    <h1 class="h4 fw-bold text-stat-title mb-2">一键紧急报警</h1>
-    <p class="text-muted small mb-0">用于危险/突发意外场景。点击后将同步上传你当前的蓝牙区域与 GPS 点位（如有），并推送给安保与管理员。</p>
+<div class="pf-stat-strip">
+  <div class="pf-stat pf-stat--lead">
+    <div class="pf-stat-k"><svg class="i"><use href="#ic-sos"/></svg>我的报警记录</div>
+    <div class="pf-stat-v"><b class="pf-num" id="seStatTotal">0</b><span>条</span></div>
+    <div class="pf-stat-note">仅本人可见，全程留痕</div>
+  </div>
+  <div class="pf-stat pf-stat--high">
+    <div class="pf-stat-k"><svg class="i"><use href="#ic-alert"/></svg>24 小时内报警</div>
+    <div class="pf-stat-v"><b class="pf-num" id="seStatDay">0</b><span>次</span></div>
+    <div class="pf-stat-note">安保与值班老师已接收</div>
+  </div>
+  <div class="pf-stat pf-stat--warn">
+    <div class="pf-stat-k"><svg class="i"><use href="#ic-history"/></svg>近 7 天报警</div>
+    <div class="pf-stat-v"><b class="pf-num" id="seStatWeek">0</b><span>次</span></div>
+    <div class="pf-stat-note">按发起时间统计</div>
+  </div>
+  <div class="pf-stat pf-stat--ok">
+    <div class="pf-stat-k"><svg class="i"><use href="#ic-pin"/></svg>附带定位</div>
+    <div class="pf-stat-v"><b class="pf-num" id="seStatLocated">0</b><span>条</span></div>
+    <div class="pf-stat-note">有蓝牙区域或卫星坐标</div>
+  </div>
+  <div class="pf-stat">
+    <div class="pf-stat-k"><svg class="i"><use href="#ic-watch"/></svg>最近报警</div>
+    <div class="pf-stat-v" id="seStatLast">—</div>
+    <div class="pf-stat-note">未发送过显示为「—」</div>
   </div>
 </div>
 
-<div class="row g-3">
-  <div class="col-12 col-lg-6">
-    <div class="card card-soft border-0 shadow-sm h-100">
-      <div class="card-body p-4">
-        <h2 class="h6 fw-bold mb-3">快速报警</h2>
-        <div class="mb-3">
-          <label class="form-label small text-muted mb-1" for="studentAlarmMessage">补充说明（可选）</label>
-          <textarea id="studentAlarmMessage" class="form-control" rows="3" maxlength="500" placeholder="例如：被尾随/摔倒受伤/遭遇冲突，需要帮助…"></textarea>
-          <div class="small text-muted mt-1">不需要填写坐标；系统会自动附带当前定位信息。</div>
-        </div>
-        <div class="d-flex flex-wrap gap-2 align-items-center">
-          <button type="button" id="studentAlarmBtn" class="btn btn-danger px-4">一键紧急报警</button>
-          <span id="studentAlarmHint" class="small text-muted">未发送</span>
-        </div>
-        <div class="alert alert-warning small mt-3 mb-0">
-          请勿恶意触发。紧急报警将进入处置流程并记录审计。
-        </div>
+<div class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">遇到危险时立即报警</h2>
+    <span class="pf-panel-note">人身受到威胁、突发受伤或遭遇冲突时使用</span>
+  </div>
+  <div class="pf-panel-body">
+    <label class="form-label" for="studentAlarmMessage">补充说明（可留空）</label>
+    <textarea class="form-control" id="studentAlarmMessage" rows="3" maxlength="500"
+              placeholder="例如：被尾随 / 摔倒受伤 / 遭遇冲突，需要帮助…"></textarea>
+    <div class="pf-inbox-line mt-2">
+      <div>
+        <div class="pf-cell-main">不需要填写坐标，系统会自动附上当前定位</div>
+        <div class="pf-cell-sub">报警后立即推送安保与管理员，并进入处置流程、记录审计。</div>
+        <div class="pf-cell-sub" id="studentAlarmHint">未发送</div>
       </div>
+      <button type="button" class="pf-btn pf-btn--warn" id="studentAlarmBtn">
+        <svg class="i"><use href="#ic-sos"/></svg>一键紧急报警
+      </button>
+    </div>
+    <div class="pf-sub-head">
+      <h3>报警之后会发生什么</h3>
+      <span class="pf-cell-sub">请勿恶意触发</span>
+    </div>
+    <div class="pf-inbox-line">
+      <div>
+        <div class="pf-cell-main"><svg class="i"><use href="#ic-bluetooth"/></svg>位置快照</div>
+        <div class="pf-cell-sub">报警瞬间记录蓝牙覆盖区域与卫星坐标，任一项缺失不影响发送。</div>
+      </div>
+      <span class="pf-tag pf-tag--info">自动附带</span>
+    </div>
+    <div class="pf-inbox-line">
+      <div>
+        <div class="pf-cell-main"><svg class="i"><use href="#ic-shield"/></svg>接收人员</div>
+        <div class="pf-cell-sub">值班安保与管理员同时收到推送，按最近岗位派人到场。</div>
+      </div>
+      <span class="pf-tag pf-tag--high">即时推送</span>
+    </div>
+    <div class="pf-inbox-line">
+      <div>
+        <div class="pf-cell-main"><svg class="i"><use href="#ic-clipboard"/></svg>处置留痕</div>
+        <div class="pf-cell-sub">记录进入台账并保留处理结果，误报请在下方说明后联系老师撤销。</div>
+      </div>
+      <span class="pf-tag pf-tag--mute">全程可追溯</span>
     </div>
   </div>
+</div>
 
-  <div class="col-12 col-lg-6">
-    <div class="card card-soft border-0 shadow-sm h-100">
-      <div class="card-body p-4">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-          <h2 class="h6 fw-bold mb-0">我的报警记录</h2>
-          <button type="button" id="studentAlarmRefresh" class="btn btn-sm btn-outline-primary">刷新</button>
-        </div>
-        <div class="table-responsive rounded-3 border bg-white">
-          <table class="table table-sm mb-0 align-middle">
-            <thead class="table-light">
-              <tr>
-                <th class="ps-3">时间</th>
-                <th>蓝牙区域</th>
-                <th>GPS</th>
-                <th class="pe-3">说明</th>
-              </tr>
-            </thead>
-            <tbody id="studentAlarmRows">
-              <tr><td colspan="4" class="text-center text-muted py-4">加载中…</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div class="small text-muted mt-2">仅你本人可见此列表。</div>
-      </div>
+<div class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">我的报警记录 <span class="pf-count" id="studentEmCount">0 条</span></h2>
+    <span class="pf-panel-note">按发起时间倒序，仅本人可查询</span>
+    <div class="pf-panel-tools">
+      <button type="button" class="pf-btn" id="studentAlarmRefresh">
+        <svg class="i"><use href="#ic-refresh"/></svg>刷新
+      </button>
     </div>
+  </div>
+  <div class="table-wrap">
+    <table class="table mb-0">
+      <thead>
+        <tr>
+          <th style="width:96px">编号</th>
+          <th style="width:150px">报警时间</th>
+          <th>补充说明</th>
+          <th class="text-end" style="width:210px">定位线索</th>
+        </tr>
+      </thead>
+      <tbody id="studentAlarmRows">
+        <tr><td colspan="4" class="text-secondary">加载中…</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="pf-empty d-none" id="studentEmEmpty">
+    <svg class="i"><use href="#ic-shield"/></svg>你还没有发起过紧急报警，希望你永远不需要用它。
   </div>
 </div>
 {% endblock %}
 
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/student-emergency.js') }}"></script>
+<script src="{{ url_for('static', filename='js/student-emergency.js') }}?v=2"></script>
 {% endblock %}
-

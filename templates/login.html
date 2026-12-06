@@ -1,211 +1,299 @@
 <!doctype html>
-<html lang="zh-CN" class="h-100">
+<html lang="zh-CN">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>登录 · 校园安全智能监测平台</title>
-  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-  <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
-  <link href="{{ url_for('static', filename='css/login-emotional.css') }}" rel="stylesheet">
-  <style>
-    .login-page--emotional {
-      --login-photo: url("{{ url_for('static', filename='images/login-swirl-road.jpg') }}");
-    }
-  </style>
+  <link href="{{ url_for('static', filename='css/platform.css') }}" rel="stylesheet">
 </head>
-<body class="login-page login-page--emotional h-100">
-  <div class="login-emo-layout">
-    <aside class="login-emo-visual" aria-label="校园风景">
-      <canvas class="login-vortex-canvas" id="loginVortexCanvas" aria-hidden="true"></canvas>
-      <img
-        class="login-vortex-source visually-hidden"
-        id="loginPhotoSrc"
-        src="{{ url_for('static', filename='images/login-swirl-road.jpg') }}"
-        alt=""
-        decoding="async"
-      >
+<body class="lp-body">
+  <!-- 图标精灵：全站统一线性图标 -->
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="ic-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="ic-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.4-4.4"/></symbol>
+    <symbol id="ic-brain" viewBox="0 0 24 24"><path d="M9.5 3A3 3 0 0 0 6.6 6 3 3 0 0 0 4.8 11 3 3 0 0 0 6.6 18a3 3 0 0 0 2.9 3 2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/><path d="M14.5 3A3 3 0 0 1 17.4 6 3 3 0 0 1 19.2 11 3 3 0 0 1 17.4 18a3 3 0 0 1-2.9 3 2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></symbol>
+    <symbol id="ic-loop" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-3.2-6.9"/><path d="M21 4v5h-5"/><path d="M12 8v4l3 2"/></symbol>
+    <symbol id="ic-chat" viewBox="0 0 24 24"><path d="M21 11.5A8.4 8.4 0 0 1 12 20a9 9 0 0 1-3.9-.9L3 21l1.9-5A8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/></symbol>
+    <symbol id="ic-devices" viewBox="0 0 24 24"><rect x="2" y="3.5" width="13" height="10" rx="2"/><path d="M5.5 21h7M9 13.5V21"/><path d="M17.5 8.5H20a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z"/></symbol>
+    <symbol id="ic-chart" viewBox="0 0 24 24"><path d="M2 20h20"/><path d="M5 20v-6M10 20V5M15 20v-9M20 20v-4"/></symbol>
+    <symbol id="ic-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
+    <symbol id="ic-key" viewBox="0 0 24 24"><rect x="3" y="10.5" width="18" height="10.5" rx="2.5"/><path d="M8 10.5V7a4 4 0 0 1 7.6-1.7"/><path d="M12 15v2.5"/></symbol>
+    <symbol id="ic-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="ic-eye-off" viewBox="0 0 24 24"><path d="M10.6 5.2A9.9 9.9 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.6 3.5"/><path d="M6.5 6.6A16.7 16.7 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 4.7-1.2"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="M3 3l18 18"/></symbol>
+    <symbol id="ic-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M12 7.5v5"/><path d="M12 16.4h.01"/></symbol>
+    <symbol id="ic-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/></symbol>
+    <symbol id="ic-db" viewBox="0 0 24 24"><ellipse cx="12" cy="5.5" rx="8" ry="3"/><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13"/><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
+    <symbol id="ic-scan" viewBox="0 0 24 24"><path d="M4 8V5.5A1.5 1.5 0 0 1 5.5 4H8M16 4h2.5A1.5 1.5 0 0 1 20 5.5V8M20 16v2.5a1.5 1.5 0 0 1-1.5 1.5H16M8 20H5.5A1.5 1.5 0 0 1 4 18.5V16"/><path d="M7.5 12h9"/></symbol>
+    <symbol id="ic-layers" viewBox="0 0 24 24"><path d="M12 2.5l9 5-9 5-9-5 9-5z"/><path d="M3 12.5l9 5 9-5"/><path d="M3 17l9 5 9-5"/></symbol>
+  </svg>
 
-      <div class="login-emo-visual-fade" aria-hidden="true"></div>
-      <p class="login-emo-tagline">校园安全智能监测平台</p>
-    </aside>
+  <!-- 科技感 / 安全感背景层 -->
+  <div class="lp-bg" aria-hidden="true">
+    <span class="lp-glow lp-glow--a"></span>
+    <span class="lp-glow lp-glow--b"></span>
+    <span class="lp-glow lp-glow--c"></span>
+    <div class="lp-grid"></div>
+    <div class="lp-radar"><span class="lp-radar-sweep"></span></div>
+    <div class="lp-beam"></div>
+    <canvas class="lp-net" id="lpNet"></canvas>
+  </div>
 
-    <main class="login-emo-form-panel">
-      <div class="login-emo-form-inner{% if error %} is-error{% endif %}" id="loginFormInner">
-        <h1 class="login-emo-welcome">校园安全智能监测平台</h1>
-        <p class="login-emo-subtitle">Please enter your details</p>
+  <main class="lp-layout">
+    <!-- 左栏：品牌 + 核心亮点与能力 -->
+    <section class="lp-hero">
+      <div class="lp-brand">
+        <span class="lp-brand-mark"><svg class="i"><use href="#ic-shield"/></svg></span>
+        <div>
+          <div class="lp-brand-name">校园安全智能监测平台</div>
+          <div class="lp-brand-sub">感知 · 研判 · 处置 · 复盘</div>
+        </div>
+      </div>
+
+      <h1 class="lp-title">让校园风险<em>看得见、判得准、处置得快</em></h1>
+      <p class="lp-slogan">
+        面向中小学与职业院校的一体化安全底座：融合环境传感、视频与音频识别、可穿戴终端与学生服务，
+        把隐患发现、智能研判、告警派单与闭环复盘收在同一套系统里完成。
+      </p>
+
+      <div class="lp-chips">
+        <span class="lp-chip"><svg class="i"><use href="#ic-db"/></svg>数据本地存储</span>
+        <span class="lp-chip"><svg class="i"><use href="#ic-lock"/></svg>权限分级管控</span>
+        <span class="lp-chip"><svg class="i"><use href="#ic-scan"/></svg>操作全程审计</span>
+        <span class="lp-chip"><svg class="i"><use href="#ic-layers"/></svg>支持私有化部署</span>
+      </div>
+
+      <div class="lp-caps">
+        <article class="lp-cap">
+          <div class="lp-cap-head">
+            <span class="lp-cap-ico"><svg class="i"><use href="#ic-radar"/></svg></span>
+            <h2 class="lp-cap-title">多源感知融合</h2>
+          </div>
+          <p class="lp-cap-text">温湿度、烟雾、红外、人员密度、摄像头、语音、心率统一接入，一处看板掌握全校态势。</p>
+        </article>
+        <article class="lp-cap">
+          <div class="lp-cap-head">
+            <span class="lp-cap-ico"><svg class="i"><use href="#ic-brain"/></svg></span>
+            <h2 class="lp-cap-title">智能风险研判</h2>
+          </div>
+          <p class="lp-cap-text">区域独处、异常声纹、闸机未归自动识别并按等级归集，减少人工漏判与误报。</p>
+        </article>
+        <article class="lp-cap">
+          <div class="lp-cap-head">
+            <span class="lp-cap-ico"><svg class="i"><use href="#ic-loop"/></svg></span>
+            <h2 class="lp-cap-title">告警闭环处置</h2>
+          </div>
+          <p class="lp-cap-text">发现、推送、认领、处置、复盘全链路留痕，值班交接与责任追溯有据可查。</p>
+        </article>
+        <article class="lp-cap">
+          <div class="lp-cap-head">
+            <span class="lp-cap-ico"><svg class="i"><use href="#ic-chat"/></svg></span>
+            <h2 class="lp-cap-title">身心健康守护</h2>
+          </div>
+          <p class="lp-cap-text">学生倾诉室、一键紧急报警与体征监测协同，敏感内容独立隔离、仅授权角色可见。</p>
+        </article>
+        <article class="lp-cap">
+          <div class="lp-cap-head">
+            <span class="lp-cap-ico"><svg class="i"><use href="#ic-devices"/></svg></span>
+            <h2 class="lp-cap-title">终端统一管理</h2>
+          </div>
+          <p class="lp-cap-text">设备台账、心跳在线、远程指令与历史档案集中管理，故障定位到具体点位。</p>
+        </article>
+        <article class="lp-cap">
+          <div class="lp-cap-head">
+            <span class="lp-cap-ico"><svg class="i"><use href="#ic-chart"/></svg></span>
+            <h2 class="lp-cap-title">数据驾驶舱</h2>
+          </div>
+          <p class="lp-cap-text">实时态势、趋势分析与统计报表一屏总览，支持按校区、楼栋与时间区间下钻。</p>
+        </article>
+      </div>
+
+      <div class="lp-metrics">
+        <div>
+          <div class="lp-metric-num">12<span>项</span></div>
+          <div class="lp-metric-label">核心业务能力</div>
+        </div>
+        <div>
+          <div class="lp-metric-num">7×24<span>小时</span></div>
+          <div class="lp-metric-label">不间断在线监测</div>
+        </div>
+        <div>
+          <div class="lp-metric-num">秒级</div>
+          <div class="lp-metric-label">风险告警推送</div>
+        </div>
+        <div>
+          <div class="lp-metric-num">4<span>类</span></div>
+          <div class="lp-metric-label">角色协同处置</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 右栏：登录卡 -->
+    <aside class="lp-aside">
+      <form class="lp-card" method="post" action="{{ url_for('login') }}" autocomplete="off" novalidate>
+        <h2 class="lp-card-title">欢迎登录</h2>
+        <p class="lp-card-sub">请使用平台分配的账号进入工作台</p>
 
         {% if error %}
-          <div class="login-emo-alert" role="alert" id="loginErrorAlert">{{ error }}</div>
+        <div class="lp-alert" role="alert">
+          <svg class="i"><use href="#ic-alert"/></svg><span>{{ error }}</span>
+        </div>
         {% endif %}
 
-        <form method="post" class="login-emo-form" id="loginForm" novalidate>
-          <div class="login-emo-field">
-            <label class="login-emo-label" for="login-email">Email</label>
-            <input
-              class="login-emo-input"
-              id="login-email"
-              type="text"
-              name="username"
-              required
-              autocomplete="username"
-              placeholder="name@example.com 或账号"
-              inputmode="email"
-              enterkeyhint="next"
-            >
+        <div class="lp-field">
+          <label class="lp-label" for="username">账号</label>
+          <div class="lp-input-wrap">
+            <span class="lp-input-ico"><svg class="i"><use href="#ic-user"/></svg></span>
+            <input class="lp-input" id="username" name="username" type="text" inputmode="text"
+                   placeholder="请输入账号" autocapitalize="none" autocomplete="username" required
+                   value="{{ prefilled or '' }}">
           </div>
-          <div class="login-emo-field">
-            <label class="login-emo-label" for="login-password">Password</label>
-            <div class="login-emo-password-wrap">
-              <input
-                class="login-emo-input login-emo-input--password"
-                id="login-password"
-                type="password"
-                name="password"
-                required
-                autocomplete="current-password"
-                placeholder="请输入密码"
-                enterkeyhint="go"
-              >
-              <button type="button" class="login-emo-eye" id="login-password-toggle" aria-label="显示密码" aria-pressed="false">
-                <svg class="login-emo-eye-on" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/>
-                  <circle cx="12" cy="12" r="3"/>
-                </svg>
-                <svg class="login-emo-eye-off d-none" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                  <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/>
-                  <line x1="1" y1="1" x2="23" y2="23"/>
-                </svg>
-              </button>
-            </div>
-          </div>
+        </div>
 
-          <div class="login-emo-row">
-            <label class="login-emo-remember">
-              <input type="checkbox" name="remember" id="login-remember" value="1">
-              Remember for 30 days
-            </label>
-            <a href="#" class="login-emo-forgot" id="login-forgot">Forgot password?</a>
-          </div>
-
-          <button class="login-emo-submit" type="submit">Log In</button>
-        </form>
-
-        <p class="login-emo-signup">
-          Don't have an account? <a href="#" id="login-signup">Sign Up</a>
-        </p>
-
-        <div class="login-emo-demo" aria-label="模拟测试账号">
-          <p class="login-emo-demo-title">模拟账号（点击快速填入）</p>
-          <div class="login-emo-demo-chips">
-            <button type="button" class="login-emo-demo-chip" data-demo-user data-user="admin" data-pass="admin123">
-              <span class="login-emo-demo-role">管理员</span>
-              <span class="login-emo-demo-pair">admin / admin123</span>
-            </button>
-            <button type="button" class="login-emo-demo-chip" data-demo-user data-user="teacher01" data-pass="teacher123">
-              <span class="login-emo-demo-role">教师</span>
-              <span class="login-emo-demo-pair">teacher01 / teacher123</span>
-            </button>
-            <button type="button" class="login-emo-demo-chip" data-demo-user data-user="student01" data-pass="student123">
-              <span class="login-emo-demo-role">学生</span>
-              <span class="login-emo-demo-pair">student01 / student123</span>
-            </button>
-            <button type="button" class="login-emo-demo-chip" data-demo-user data-user="security01" data-pass="security123">
-              <span class="login-emo-demo-role">安保</span>
-              <span class="login-emo-demo-pair">security01 / security123</span>
+        <div class="lp-field">
+          <label class="lp-label" for="password">密码</label>
+          <div class="lp-input-wrap">
+            <span class="lp-input-ico"><svg class="i"><use href="#ic-key"/></svg></span>
+            <input class="lp-input" id="password" name="password" type="password"
+                   placeholder="请输入密码" autocomplete="current-password" required>
+            <button class="lp-eye" type="button" id="pwToggle" aria-label="显示或隐藏密码" aria-pressed="false">
+              <svg class="i"><use href="#ic-eye" id="pwIconUse"/></svg>
             </button>
           </div>
         </div>
+
+        <div class="lp-row">
+          <span>首次登录请联系管理员开通</span>
+          <a class="lp-link" href="javascript:void(0)" id="forgotLink">忘记密码？</a>
+        </div>
+
+        <button class="lp-submit" type="submit">进入平台</button>
+
+        <div class="lp-demo">
+          <div class="lp-demo-title">演示账号（点击自动填入）</div>
+          <div class="lp-demo-chips">
+            <button class="lp-demo-chip" type="button" data-u="admin" data-p="admin123">
+              <span class="lp-demo-role">管理员</span>
+              <span class="lp-demo-pair">admin / admin123</span>
+            </button>
+            <button class="lp-demo-chip" type="button" data-u="teacher01" data-p="teacher123">
+              <span class="lp-demo-role">教师</span>
+              <span class="lp-demo-pair">teacher01 / teacher123</span>
+            </button>
+            <button class="lp-demo-chip" type="button" data-u="student01" data-p="student123">
+              <span class="lp-demo-role">学生</span>
+              <span class="lp-demo-pair">student01 / student123</span>
+            </button>
+            <button class="lp-demo-chip" type="button" data-u="security01" data-p="security123">
+              <span class="lp-demo-role">安保</span>
+              <span class="lp-demo-pair">security01 / security123</span>
+            </button>
+          </div>
+        </div>
+      </form>
+
+      <div class="lp-foot">
+        建议使用 Chrome / Edge 最新版本浏览器<br>
+        平台数据在校内服务器本地留存，未经授权的终端无法访问
       </div>
-    </main>
-  </div>
+    </aside>
+  </main>
 
   <script>
-(function () {
-  var email = document.getElementById("login-email");
-  var pwd = document.getElementById("login-password");
-  var toggle = document.getElementById("login-password-toggle");
-  var formInner = document.getElementById("loginFormInner");
+    /* 密码显隐 */
+    (function () {
+      var btn = document.getElementById('pwToggle');
+      var pw = document.getElementById('password');
+      if (!btn || !pw) return;
+      var use = btn.querySelector('use');
+      btn.addEventListener('click', function () {
+        var show = pw.type === 'password';
+        pw.type = show ? 'text' : 'password';
+        btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+        if (use) use.setAttribute('href', show ? '#ic-eye-off' : '#ic-eye');
+        pw.focus();
+      });
 
-  function isValidAccount(value) {
-    var v = (value || "").trim();
-    if (v.length < 3) return false;
-    if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return true;
-    return /^[a-zA-Z0-9_.-]{3,}$/.test(v);
-  }
+      /* 演示账号一键填入 */
+      Array.prototype.forEach.call(document.querySelectorAll('.lp-demo-chip'), function (chip) {
+        chip.addEventListener('click', function () {
+          document.getElementById('username').value = chip.getAttribute('data-u');
+          pw.value = chip.getAttribute('data-p');
+          pw.type = 'password';
+        });
+      });
 
-  function updateEmailVisual() {
-    if (!email) return;
-    var ok = isValidAccount(email.value);
-    email.classList.toggle("is-valid", ok);
-    email.classList.toggle("is-invalid", email.value.trim().length > 0 && !ok);
-  }
+      var forgot = document.getElementById('forgotLink');
+      if (forgot) forgot.addEventListener('click', function () {
+        alert('请联系学校信息中心管理员重置密码');
+      });
+    })();
 
-  if (email) {
-    email.addEventListener("blur", updateEmailVisual);
-    email.addEventListener("input", function () {
-      updateEmailVisual();
-      if (formInner) formInner.classList.remove("is-error");
-    });
-  }
+    /* 背景：节点连线网络（科技感），低端设备与减弱动效偏好下自动跳过 */
+    (function () {
+      var canvas = document.getElementById('lpNet');
+      if (!canvas) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      var ctx = canvas.getContext('2d');
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var nodes = [];
+      var W = 0, H = 0, raf = 0;
 
-  if (pwd) {
-    pwd.addEventListener("input", function () {
-      if (formInner) formInner.classList.remove("is-error");
-    });
-  }
-
-  if (toggle && pwd) {
-    var iconOn = toggle.querySelector(".login-emo-eye-on");
-    var iconOff = toggle.querySelector(".login-emo-eye-off");
-    toggle.addEventListener("click", function () {
-      var show = pwd.type === "password";
-      pwd.type = show ? "text" : "password";
-      toggle.setAttribute("aria-pressed", show ? "true" : "false");
-      toggle.setAttribute("aria-label", show ? "隐藏密码" : "显示密码");
-      if (iconOn && iconOff) {
-        iconOn.classList.toggle("d-none", show);
-        iconOff.classList.toggle("d-none", !show);
-      }
-    });
-  }
-
-  document.querySelectorAll("[data-demo-user]").forEach(function (demo) {
-    demo.addEventListener("click", function () {
-      if (!email || !pwd) return;
-      email.value = demo.getAttribute("data-user") || "";
-      pwd.value = demo.getAttribute("data-pass") || "";
-      pwd.type = "password";
-      updateEmailVisual();
-      if (formInner) formInner.classList.remove("is-error");
-      if (toggle) {
-        toggle.setAttribute("aria-pressed", "false");
-        toggle.setAttribute("aria-label", "显示密码");
-        var iconOn = toggle.querySelector(".login-emo-eye-on");
-        var iconOff = toggle.querySelector(".login-emo-eye-off");
-        if (iconOn && iconOff) {
-          iconOn.classList.remove("d-none");
-          iconOff.classList.add("d-none");
+      function resize() {
+        W = canvas.clientWidth;
+        H = canvas.clientHeight;
+        canvas.width = Math.floor(W * dpr);
+        canvas.height = Math.floor(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        var count = Math.max(28, Math.min(64, Math.round(W * H / 26000)));
+        nodes = [];
+        for (var i = 0; i < count; i++) {
+          nodes.push({
+            x: Math.random() * W,
+            y: Math.random() * H,
+            vx: (Math.random() - 0.5) * 0.22,
+            vy: (Math.random() - 0.5) * 0.22,
+            r: Math.random() * 1.6 + 0.8
+          });
         }
       }
-    });
-  });
 
-  {% if error %}
-  if (formInner) {
-    formInner.classList.add("is-error");
-  }
-  {% endif %}
+      function step() {
+        ctx.clearRect(0, 0, W, H);
+        for (var i = 0; i < nodes.length; i++) {
+          var n = nodes[i];
+          n.x += n.vx;
+          n.y += n.vy;
+          if (n.x < 0 || n.x > W) n.vx = -n.vx;
+          if (n.y < 0 || n.y > H) n.vy = -n.vy;
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, n.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(120, 190, 255, 0.6)';
+          ctx.fill();
+          for (var j = i + 1; j < nodes.length; j++) {
+            var m = nodes[j];
+            var dx = n.x - m.x, dy = n.y - m.y;
+            var d2 = dx * dx + dy * dy;
+            if (d2 < 20000) {
+              ctx.beginPath();
+              ctx.moveTo(n.x, n.y);
+              ctx.lineTo(m.x, m.y);
+              ctx.strokeStyle = 'rgba(74, 132, 255,' + (0.16 * (1 - d2 / 20000)).toFixed(3) + ')';
+              ctx.lineWidth = 1;
+              ctx.stroke();
+            }
+          }
+        }
+        raf = requestAnimationFrame(step);
+      }
 
-  document.getElementById("login-forgot")?.addEventListener("click", function (e) {
-    e.preventDefault();
-    alert("请联系系统管理员重置密码。");
-  });
-  document.getElementById("login-signup")?.addEventListener("click", function (e) {
-    e.preventDefault();
-    alert("本系统账号由管理员统一分配，如需开通请联系管理员。");
-  });
-})();
+      resize();
+      step();
+      window.addEventListener('resize', function () {
+        cancelAnimationFrame(raf);
+        resize();
+        step();
+      });
+    })();
   </script>
-  <script src="{{ url_for('static', filename='js/login-vortex.js') }}"></script>
 </body>
 </html>

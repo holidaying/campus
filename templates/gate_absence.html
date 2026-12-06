@@ -1,0 +1,174 @@
+{% extends "base.html" %}
+{% block title %}闸机线·离校未归监测{% endblock %}
+
+{% block content %}
+<!-- 页头：一句话讲清「谁看什么」，把视觉重量让给下面的数据 -->
+<div class="pf-page-head">
+  <div>
+    <h1>闸机线 · 离校未归监测</h1>
+    <p>值班安保先看未归人数与升级档位，再逐条核对通行明细</p>
+  </div>
+  <div class="pf-panel-tools">
+    <button type="button" class="pf-btn" id="gateRefreshBtn">
+      <svg class="i"><use href="#ic-refresh"/></svg>刷新并重算计时
+    </button>
+    <span class="pf-panel-note" id="gateHint">待命</span>
+  </div>
+</div>
+
+<!-- 一、统计层：先总览后明细，按「总量 → 升级阶梯 → 已闭环」排序 -->
+<div class="pf-stat-strip">
+  <div class="pf-stat pf-stat--lead">
+    <div class="pf-stat-k">未归计时中</div>
+    <div class="pf-stat-v pf-num" id="stOpen">0<span>人</span></div>
+    <div class="pf-stat-note">出校后尚无配对入校记录</div>
+  </div>
+  <div class="pf-stat">
+    <div class="pf-stat-k">超时提醒档</div>
+    <div class="pf-stat-v pf-num" id="stL1">0<span>条</span></div>
+    <div class="pf-stat-note">出校超过阈值 T</div>
+  </div>
+  <div class="pf-stat pf-stat--warn">
+    <div class="pf-stat-k">严重超时档</div>
+    <div class="pf-stat-v pf-num" id="stL2">0<span>条</span></div>
+    <div class="pf-stat-note">超过 2T，需联系班主任</div>
+  </div>
+  <div class="pf-stat pf-stat--high">
+    <div class="pf-stat-k">紧急升级档</div>
+    <div class="pf-stat-v pf-num" id="stL3">0<span>条</span></div>
+    <div class="pf-stat-note">超过 4T 或落在夜间时段</div>
+  </div>
+  <div class="pf-stat pf-stat--warn">
+    <div class="pf-stat-k">非放行时段出校</div>
+    <div class="pf-stat-v pf-num" id="stG2">0<span>条</span></div>
+    <div class="pf-stat-note">禁出时段且无请假单</div>
+  </div>
+  <div class="pf-stat pf-stat--ok">
+    <div class="pf-stat-k">已配对 / 已销假</div>
+    <div class="pf-stat-v pf-num" id="stPaired">0<span>条</span></div>
+    <div class="pf-stat-note">回校配对或请假单覆盖</div>
+  </div>
+</div>
+
+<!-- 二、主列表：计时明细（原 10 列压缩为 6 列，次要信息并入主列副行） -->
+<section class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">离校未归计时明细 <span class="pf-count" id="gateCount">0 条</span></h2>
+    <span class="pf-panel-note">按出校时间倒序，最多 200 条</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle admin-table">
+      <thead>
+        <tr>
+          <th>学生</th>
+          <th>触发规则</th>
+          <th>出校 / 回校</th>
+          <th>超时分级</th>
+          <th>计时状态</th>
+          <th class="text-end">操作</th>
+        </tr>
+      </thead>
+      <tbody id="gateTbody"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 三、口径说明：属于次要内容，放在列表之后 -->
+<section class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">计时与升级口径</h2>
+    <span class="pf-panel-note">阈值取自后台「学生AI研判阈值」</span>
+  </div>
+  <div class="card-body py-3">
+    <div class="pf-expand">
+      <p class="pf-expand-title">离校未归超时</p>
+      <div class="small text-muted mb-3">出校刷卡后无配对入校记录：超过阈值 T 记一档，超过 2T 记二档，超过 4T 或落在夜间时段记三档。</div>
+      <p class="pf-expand-title">非放行时段出校</p>
+      <div class="small text-muted mb-0">教学日处于禁出时段且无请假单，直接记二档；冷却窗口复用告警去重窗口。</div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  // 规则编号 → 中文口径（G1/G2 为后台规则码，页面只呈现中文含义）
+  var RULE_CN = { G1: "离校未归超时", G2: "非放行时段出校" };
+  var RULE_TONE = { G1: "info", G2: "warn" };
+  // 升级档位 → 中文（L1/L2/L3 为档位编号，配中文一起呈现）
+  var TIER_CN = { L1: "一档·超时提醒", L2: "二档·严重超时", L3: "三档·紧急升级" };
+  var TIER_TONE = { L1: "info", L2: "warn", L3: "high" };
+  var STATUS_CN = { open: "计时中", closed: "已闭环", waived: "请假单覆盖" };
+  var STATUS_TONE = { open: "warn", closed: "ok", waived: "mute" };
+
+  // 行强调只用左侧色条：三档=高危条，二档=中危条
+  function rowCls(r) {
+    if (r.paired || r.status !== "open") return "";
+    return PF.rowClass(r.tier === "L3" ? "high" : r.tier === "L2" ? "medium" : "");
+  }
+
+  function render(d) {
+    var items = d.items || [];
+    var tiers = { L1: 0, L2: 0, L3: 0 }, paired = 0;
+    items.forEach(function (r) {
+      if (r.paired) { paired += 1; return; }
+      if (tiers[r.tier] != null) tiers[r.tier] += 1;
+    });
+    PF.fillStats(
+      { open: d.open, l1: tiers.L1, l2: tiers.L2, l3: tiers.L3, g2: d.g2, paired: paired },
+      [["open", "stOpen", "人"], ["l1", "stL1"], ["l2", "stL2"], ["l3", "stL3"],
+       ["g2", "stG2"], ["paired", "stPaired"]]
+    );
+    PF.setCount("gateCount", items.length);
+
+    var tb = document.getElementById("gateTbody");
+    if (!items.length) {
+      PF.empty(tb, 6, "暂无闸机通行计时记录");
+      return;
+    }
+    tb.innerHTML = items.map(function (r) {
+      var dur = r.duration_min == null ? "—" : Number(r.duration_min).toFixed(0);
+      var rule = PF.tag(RULE_CN[r.rule_code] || "离校未归超时", RULE_TONE[r.rule_code] || "info");
+      var tier = TIER_CN[r.tier]
+        ? PF.tag(TIER_CN[r.tier], TIER_TONE[r.tier])
+        : PF.tag("未达阈值", "mute");
+      var statusLabel = STATUS_CN[r.status] || PF.statusTag(r.status);
+      var status = PF.tag(statusLabel, STATUS_TONE[r.status] || PF.statusTone(r.status));
+      var act = r.event_id > 0
+        ? '<a class="pf-act" href="/events/' + PF.esc(r.event_id) + '">查看事件</a>'
+        : PF.tag("未出单", "mute");
+      return '<tr class="' + rowCls(r) + '">' +
+        '<td><div class="pf-cell-main">' + PF.esc(r.name || "未登记学生") + '</div>' +
+        '<div class="pf-cell-sub">' + PF.esc(r.student_no || ("学号 " + r.student_id)) +
+        ' · ' + PF.esc(r.grade_class || "未分班") + ' · <span class="pf-id">#' + PF.esc(r.id) + '</span></div></td>' +
+        '<td>' + rule + '</td>' +
+        '<td><div class="pf-cell-main">' + PF.time(r.out_at) + ' 出校</div>' +
+        '<div class="pf-cell-sub">' + (r.in_at ? PF.time(r.in_at) + " 已回校" : "未见入校记录") + '</div></td>' +
+        '<td><div class="pf-cell-main">' + tier + '</div>' +
+        '<div class="pf-cell-sub">已离校 ' + dur + ' 分钟</div></td>' +
+        '<td>' + status + '</td>' +
+        '<td class="text-end"><div class="pf-act-group">' + act + '</div></td>' +
+        '</tr>';
+    }).join("");
+  }
+
+  async function load() {
+    var hint = document.getElementById("gateHint");
+    hint.textContent = "扫描中…";
+    try {
+      const r = await fetch("/api/gate/absence?limit=200", { credentials: "same-origin", cache: "no-store" });
+      const d = await r.json();
+      if (!r.ok || d.ok === false) throw new Error(d.message || "请求失败");
+      render(d);
+      var s = (d.scan && d.scan.gate) || {};
+      hint.textContent = "已更新 · 新建计时 " + (s.created || 0) + " · 配对 " + (s.paired || 0) + " · 新告警 " + (s.alerts || 0);
+    } catch (e) {
+      hint.textContent = "加载失败：" + e.message;
+    }
+  }
+  document.getElementById("gateRefreshBtn").addEventListener("click", load);
+  load();
+})();
+</script>
+{% endblock %}

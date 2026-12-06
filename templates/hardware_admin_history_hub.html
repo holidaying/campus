@@ -1,84 +1,110 @@
 {% extends "base.html" %}
-{% block title %}历史数据 · 管理员主页{% endblock %}
+{% block title %}历史档案 · 校园安全智能监测平台{% endblock %}
+
 {% block content %}
-<div class="card card-soft border-0 shadow-sm mb-3">
-  <div class="card-body p-4">
-    <h1 class="h4 fw-bold text-stat-title mb-2">历史数据</h1>
-    <p class="text-muted small mb-0">请选择功能分类进入对应模块的历史回溯页；历史页不展示高/中/低风险光晕特效。</p>
+{% set hw_entries = [
+  {'group': '环境感知', 'key': 'temp_hum', 'title': '温湿度', 'data': '温度、湿度连续采样值', 'dims': '时间区间 · 设备编号 · 阈值越界'},
+  {'group': '环境感知', 'key': 'smoke', 'title': '烟雾检测', 'data': '烟雾浓度与报警区间', 'dims': '时间区间 · 浓度档位 · 报警时刻'},
+  {'group': '环境感知', 'key': 'infrared', 'title': '红外检测', 'data': '有人、无人状态变化', 'dims': '时间区间 · 状态翻转 · 设备编号'},
+  {'group': '人员与空间', 'key': 'crowd', 'title': '人员密度', 'data': '密度评分与人数估算', 'dims': '时间区间 · 区域 · 拥挤档位'},
+  {'group': '人员与空间', 'key': 'camera', 'title': '摄像头', 'data': '在线状态与识别记录', 'dims': '时间区间 · 通道 · 异常类型'},
+  {'group': '终端与音频', 'key': 'voice', 'title': '语音识别', 'data': '识别文本与异常声音', 'dims': '时间区间 · 关键词 · 声源位置'},
+  {'group': '终端与音频', 'key': 'wearable', 'title': '可穿戴终端', 'data': '心率与位置上报记录', 'dims': '时间区间 · 学生 · 风险等级'},
+  {'group': '健康与位置', 'ep': 'health_logs_page', 'title': '健康测量明细', 'data': '逐次心率与血氧记录', 'dims': '学生 · 时间区间 · 风险等级'},
+  {'group': '健康与位置', 'ep': 'health_alerts_page', 'title': '健康预警台账', 'data': '连续异常升级的预警', 'dims': '学生 · 触发时间 · 处置状态'},
+  {'group': '健康与位置', 'ep': 'ble_location_page', 'title': '蓝牙室内定位', 'data': '室内平面坐标轨迹', 'dims': '设备编号 · 时间区间 · 区域'},
+  {'group': '健康与位置', 'ep': 'gps_location_page', 'title': '卫星室外定位', 'data': '经纬度与速度轨迹', 'dims': '设备编号 · 时间区间 · 经纬度'}
+] %}
+{% set hw_groups = [
+  {'name': '环境感知', 'icon': 'ic-temp', 'note': '教室与公共区域环境量'},
+  {'name': '人员与空间', 'icon': 'ic-users', 'note': '人群与画面回溯'},
+  {'name': '终端与音频', 'icon': 'ic-watch', 'note': '穿戴与语音档案'},
+  {'name': '健康与位置', 'icon': 'ic-heart', 'note': '体征与轨迹明细'}
+] %}
+{% macro hw_href(it) %}{% if it.key %}{{ url_for('history_admin_module_page', module_key=it.key) }}{% else %}{{ url_for(it.ep) }}{% endif %}{% endmacro %}
+
+<div class="pf-stat-strip">
+  <div class="pf-stat pf-stat--lead">
+    <span class="pf-stat-k"><svg class="i"><use href="#ic-history"/></svg>归档模块</span>
+    <strong class="pf-stat-v"><span class="pf-num">{{ hw_entries|length }}</span><em>类</em></strong>
+    <span class="pf-stat-note">按 {{ hw_groups|length }} 组数据源归集</span>
   </div>
+  {% for g in hw_groups %}
+  {% set gcount = hw_entries | selectattr('group', 'equalto', g.name) | list | length %}
+  <div class="pf-stat{% if loop.last %} pf-stat--ok{% endif %}">
+    <span class="pf-stat-k"><svg class="i"><use href="#{{ g.icon }}"/></svg>{{ g.name }}</span>
+    <strong class="pf-stat-v"><span class="pf-num">{{ gcount }}</span><em>类</em></strong>
+    <span class="pf-stat-note">{{ g.note }}</span>
+  </div>
+  {% endfor %}
 </div>
 
-<div class="row g-3">
+<div class="row g-3 mb-3">
+  {% for g in hw_groups %}
   <div class="col-12 col-md-6 col-xl-3">
-    <a class="text-decoration-none" href="{{ url_for('history_admin_module_page', module_key='temp_hum') }}">
-      <div class="card card-soft border-0 shadow-sm h-100">
-        <div class="card-body p-4">
-          <h2 class="h6 fw-bold mb-1">温湿度</h2>
-          <p class="small text-muted mb-0">查看区间曲线与阈值变化</p>
-        </div>
+    <section class="pf-panel h-100 mb-0">
+      <div class="pf-panel-head">
+        <div class="pf-panel-title"><svg class="i"><use href="#{{ g.icon }}"/></svg>{{ g.name }}</div>
+        <span class="pf-count">{{ hw_entries | selectattr('group', 'equalto', g.name) | list | length }} 类</span>
       </div>
-    </a>
-  </div>
-  <div class="col-12 col-md-6 col-xl-3">
-    <a class="text-decoration-none" href="{{ url_for('history_admin_module_page', module_key='smoke') }}">
-      <div class="card card-soft border-0 shadow-sm h-100">
-        <div class="card-body p-4">
-          <h2 class="h6 fw-bold mb-1">烟雾检测</h2>
-          <p class="small text-muted mb-0">查看浓度曲线与告警区间</p>
+      <div class="pf-panel-body">
+        {% for it in hw_entries if it.group == g.name %}
+        <div class="pf-inbox-line">
+          <div>
+            <div class="pf-inbox-title">{{ it.title }}</div>
+            <div class="pf-inbox-desc">{{ it.data }}</div>
+          </div>
+          <a class="pf-act" href="{{ hw_href(it) }}">进入</a>
         </div>
+        {% endfor %}
       </div>
-    </a>
+    </section>
   </div>
-  <div class="col-12 col-md-6 col-xl-3">
-    <a class="text-decoration-none" href="{{ url_for('history_admin_module_page', module_key='infrared') }}">
-      <div class="card card-soft border-0 shadow-sm h-100">
-        <div class="card-body p-4">
-          <h2 class="h6 fw-bold mb-1">红外检测</h2>
-          <p class="small text-muted mb-0">查看区间有人/无人状态</p>
-        </div>
-      </div>
-    </a>
-  </div>
-  <div class="col-12 col-md-6 col-xl-3">
-    <a class="text-decoration-none" href="{{ url_for('history_admin_module_page', module_key='crowd') }}">
-      <div class="card card-soft border-0 shadow-sm h-100">
-        <div class="card-body p-4">
-          <h2 class="h6 fw-bold mb-1">人员密度</h2>
-          <p class="small text-muted mb-0">查看热力与趋势回溯</p>
-        </div>
-      </div>
-    </a>
-  </div>
-  <div class="col-12 col-md-6 col-xl-3">
-    <a class="text-decoration-none" href="{{ url_for('history_admin_module_page', module_key='camera') }}">
-      <div class="card card-soft border-0 shadow-sm h-100">
-        <div class="card-body p-4">
-          <h2 class="h6 fw-bold mb-1">摄像头</h2>
-          <p class="small text-muted mb-0">查看区间状态与异常记录</p>
-        </div>
-      </div>
-    </a>
-  </div>
-  <div class="col-12 col-md-6 col-xl-3">
-    <a class="text-decoration-none" href="{{ url_for('history_admin_module_page', module_key='voice') }}">
-      <div class="card card-soft border-0 shadow-sm h-100">
-        <div class="card-body p-4">
-          <h2 class="h6 fw-bold mb-1">语音识别</h2>
-          <p class="small text-muted mb-0">查看语音历史与异常声</p>
-        </div>
-      </div>
-    </a>
-  </div>
-  <div class="col-12 col-md-6 col-xl-3">
-    <a class="text-decoration-none" href="{{ url_for('history_admin_module_page', module_key='wearable') }}">
-      <div class="card card-soft border-0 shadow-sm h-100">
-        <div class="card-body p-4">
-          <h2 class="h6 fw-bold mb-1">可穿戴移动终端</h2>
-          <p class="small text-muted mb-0">查看心率/定位等区间历史</p>
-        </div>
-      </div>
-    </a>
-  </div>
+  {% endfor %}
 </div>
+
+<section class="pf-panel">
+  <div class="pf-panel-head">
+    <div class="pf-panel-title"><svg class="i"><use href="#ic-scroll"/></svg>归档清单与可回溯维度</div>
+    <span class="pf-count">{{ hw_entries|length }} 条</span>
+    <span class="pf-panel-note">记录数量与最近入库时间在归档页按区间查询后显示</span>
+    <div class="pf-panel-tools">
+      <a class="pf-btn" href="{{ url_for('history_page') }}">实时态势总览</a>
+      <a class="pf-btn pf-btn--primary" href="{{ url_for('admin_devices_page') }}">
+        <svg class="i"><use href="#ic-devices"/></svg>设备管理
+      </a>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead>
+        <tr>
+          <th>归档模块</th>
+          <th>数据源分组</th>
+          <th>归档数据</th>
+          <th>可回溯维度</th>
+          <th class="text-end text-nowrap">操作</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for it in hw_entries %}
+        <tr>
+          <td>
+            <div class="pf-cell-main">{{ it.title }}</div>
+            <div class="pf-cell-sub">{{ '传感终端归档' if it.key else '业务档案归档' }}</div>
+          </td>
+          <td><span class="pf-tag pf-tag--info">{{ it.group }}</span></td>
+          <td>{{ it.data }}</td>
+          <td>{{ it.dims }}</td>
+          <td class="text-end text-nowrap">
+            <div class="pf-act-group">
+              <a class="pf-act" href="{{ hw_href(it) }}">查看归档</a>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
 {% endblock %}
-

@@ -2,168 +2,121 @@
 {% block title %}{% if current_role == 'security' %}告警管理 - 系统设置 · 校园安全智能监测平台{% else %}系统设置 · 校园安全智能监测平台{% endif %}{% endblock %}
 
 {% block content %}
-<div class="settings-page px-1 px-md-0">
-  {% if current_role == 'security' %}
-  <h1 class="h4 fw-bold mb-2 text-stat-title">告警管理 - 系统设置</h1>
-  <p class="text-muted small mb-4">安保端告警处置与人员密度监测相关入口（风格与系统概览一致）。</p>
+{% set stu_mods = (session.get('user') or {}).get('allowed_modules') or ['*'] %}
+{% if stu_mods is not iterable or stu_mods is string %}{% set stu_mods = ['*'] %}{% endif %}
+
+{# ===== 入口清单：按「常用 → 角色专属 → 管理后台」从宏观到微观分组 ===== #}
+{% set daily = [] %}
+{% if current_role in ['teacher', 'security', 'admin'] %}
+  {% if current_role in ['security', 'admin'] %}
+    {% set _ = daily.append({'href': url_for('monitor'), 'title': '监控画面', 'desc': '多路实时预览与 AI 研判联动'}) %}
   {% else %}
-  <h1 class="h4 fw-bold mb-2 text-stat-title">系统设置</h1>
-  <p class="text-muted small mb-4">快捷入口：监控、统计、知识库及角色功能入口（与左侧主导航精简版配合使用）。</p>
+    {% set _ = daily.append({'href': url_for('hardware_dashboard'), 'title': '硬件监测', 'desc': '硬件采样与实时态势'}) %}
+  {% endif %}
+{% endif %}
+{% if current_role in ['teacher', 'security', 'admin'] %}
+  {% set _ = daily.append({'href': url_for('statistics_page'), 'title': '统计分析', 'desc': '图表、趋势与区域分布'}) %}
+{% endif %}
+{% set _ = daily.append({'href': url_for('knowledge_page'), 'title': '安全知识库', 'desc': '安全知识检索与问答'}) %}
+
+{% set mine = [] %}
+{% if current_role == 'student' %}
+  {% if '*' in stu_mods or 'vent_room' in stu_mods %}
+    {% set _ = mine.append({'href': url_for('student_vent_room_page'), 'title': '学生倾诉室', 'desc': '倾诉、AI 安抚与心理风险预警', 'tone': 'ok'}) %}
+  {% endif %}
+  {% set _ = mine.append({'href': url_for('student_self_service_page'), 'title': '学生自助', 'desc': '个人信息查看与一键求助', 'tone': 'info'}) %}
+{% endif %}
+{% if current_role == 'security' %}
+  {% set _ = mine.append({'href': url_for('events_page'), 'title': '告警管理', 'desc': '事件筛选、处置跟进与记录导出', 'tone': 'warn'}) %}
+  {% set _ = mine.append({'href': url_for('admin_devices_page'), 'title': '设备状态与告警控制', 'desc': '查看在线状态、下发声光报警指令', 'tone': 'warn'}) %}
+{% endif %}
+
+{% set back = [] %}
+{% if current_role == 'admin' %}
+  {% set _ = back.append({'href': url_for('history_page'), 'title': '历史数据', 'desc': '趋势回溯与区间查询'}) %}
+  {% set _ = back.append({'href': url_for('admin_devices_page'), 'title': '设备管理', 'desc': '设备注册与远程指令'}) %}
+  {% set _ = back.append({'href': url_for('admin_users_page'), 'title': '用户与权限', 'desc': '账号与模块访问控制'}) %}
+  {% set _ = back.append({'href': url_for('admin_alerts_page'), 'title': '告警规则', 'desc': '阈值与通知策略'}) %}
+  {% set _ = back.append({'href': url_for('admin_audit_page'), 'title': '审计日志', 'desc': '关键操作留痕与追溯'}) %}
+{% endif %}
+
+{% set role_label = {'admin': '管理员', 'teacher': '教师', 'security': '安保人员', 'student': '学生'}.get(current_role, '访客') %}
+
+<div class="settings-page px-1 px-md-0">
+  <div class="pf-page-head">
+    <div>
+      <h1>{% if current_role == 'security' %}告警管理 - 系统设置{% else %}系统设置{% endif %}</h1>
+      <p>按当前角色开放的功能入口，与左侧主导航保持一致；从常用功能到管理后台逐级展开。</p>
+    </div>
+  </div>
+
+  <div class="pf-stat-strip mb-4">
+    <div class="pf-stat pf-stat--lead">
+      <span class="pf-stat-k">当前角色</span>
+      <strong class="pf-stat-v"><span>{{ role_label }}</span></strong>
+      <span class="pf-stat-note">页面范围随角色变化</span>
+    </div>
+    <div class="pf-stat">
+      <span class="pf-stat-k">常用入口</span>
+      <strong class="pf-stat-v"><span>{{ daily | length }}</span></strong>
+      <span class="pf-stat-note">日常查看与检索</span>
+    </div>
+    <div class="pf-stat {% if mine | length %}pf-stat--warn{% else %}pf-stat--mute{% endif %}">
+      <span class="pf-stat-k">角色专属</span>
+      <strong class="pf-stat-v"><span>{{ mine | length }}</span></strong>
+      <span class="pf-stat-note">{% if mine | length %}本角色处置与自助功能{% else %}本角色无专属入口{% endif %}</span>
+    </div>
+    <div class="pf-stat {% if back | length %}pf-stat--ok{% else %}pf-stat--mute{% endif %}">
+      <span class="pf-stat-k">管理后台</span>
+      <strong class="pf-stat-v"><span>{{ back | length }}</span></strong>
+      <span class="pf-stat-note">{% if back | length %}配置、权限与留痕{% else %}仅管理员可见{% endif %}</span>
+    </div>
+  </div>
+
+  <section>
+    <h2 class="pf-sec-title">常用功能</h2>
+    <div class="row g-3">
+      {% for t in daily %}
+      <div class="col-12 col-md-6 col-xl-4">
+        <a class="pf-tile" href="{{ t.href }}">
+          <p class="pf-tile-title">{{ t.title }}</p>
+          <p class="pf-tile-desc">{{ t.desc }}</p>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
+
+  {% if mine | length %}
+  <section>
+    <h2 class="pf-sec-title">{{ role_label }}专属</h2>
+    <div class="row g-3">
+      {% for t in mine %}
+      <div class="col-12 col-md-6 col-xl-4">
+        <a class="pf-tile" href="{{ t.href }}">
+          <p class="pf-tile-title">{{ t.title }}</p>
+          <p class="pf-tile-desc">{{ t.desc }}</p>
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+  </section>
   {% endif %}
 
-  <div class="row g-3">
-    {% if current_role in ['teacher', 'security', 'admin'] %}
-    <div class="col-12 col-md-6 col-lg-4">
-      {% if current_role in ['security', 'admin'] %}
-      <a href="{{ url_for('monitor') }}" class="text-decoration-none">
-      {% else %}
-      <a href="{{ url_for('hardware_dashboard') }}" class="text-decoration-none">
-      {% endif %}
-        <div class="card card-soft border-0 shadow-sm h-100 rounded-4 settings-tile">
-          <div class="card-body">
-            {% if current_role in ['security', 'admin'] %}
-            <h2 class="h6 fw-bold text-dark mb-1">监控画面</h2>
-            <p class="small text-muted mb-0">多路实时预览与 AI 研判</p>
-            {% else %}
-            <h2 class="h6 fw-bold text-dark mb-1">硬件监测</h2>
-            <p class="small text-muted mb-0">硬件采样与实时态势</p>
-            {% endif %}
-          </div>
-        </div>
-      </a>
+  {% if back | length %}
+  <section>
+    <h2 class="pf-sec-title">管理后台</h2>
+    <div class="row g-3">
+      {% for t in back %}
+      <div class="col-12 col-md-6 col-xl-4">
+        <a class="pf-tile" href="{{ t.href }}">
+          <p class="pf-tile-title">{{ t.title }}</p>
+          <p class="pf-tile-desc">{{ t.desc }}</p>
+        </a>
+      </div>
+      {% endfor %}
     </div>
-    {% endif %}
-    {% if current_role in ['teacher', 'security', 'admin'] %}
-    <div class="col-12 col-md-6 col-lg-4">
-      <a href="{{ url_for('statistics_page') }}" class="text-decoration-none">
-        <div class="card card-soft border-0 shadow-sm h-100 rounded-4 settings-tile">
-          <div class="card-body">
-            <h2 class="h6 fw-bold text-dark mb-1">统计分析</h2>
-            <p class="small text-muted mb-0">图表、趋势与区域分布</p>
-          </div>
-        </div>
-      </a>
-    </div>
-    {% endif %}
-    <div class="col-12 col-md-6 col-lg-4">
-      <a href="{{ url_for('knowledge_page') }}" class="text-decoration-none">
-        <div class="card card-soft border-0 shadow-sm h-100 rounded-4 settings-tile">
-          <div class="card-body">
-            <h2 class="h6 fw-bold text-dark mb-1">知识库</h2>
-            <p class="small text-muted mb-0">安全知识检索与问答</p>
-          </div>
-        </div>
-      </a>
-    </div>
-
-    {% if current_role == 'student' %}
-    {% set stu_mods = (session.get('user') or {}).get('allowed_modules') or ['*'] %}
-    {% if stu_mods is not iterable or stu_mods is string %}
-    {% set stu_mods = ['*'] %}
-    {% endif %}
-    {% if '*' in stu_mods or 'vent_room' in stu_mods %}
-    <div class="col-12 col-md-6 col-lg-4">
-      <a href="{{ url_for('student_vent_room_page') }}" class="text-decoration-none">
-        <div class="card card-soft border-0 shadow-sm h-100 rounded-4 settings-tile border-success border-opacity-25">
-          <div class="card-body">
-            <h2 class="h6 fw-bold text-dark mb-1">学生倾诉室</h2>
-            <p class="small text-muted mb-0">倾诉、AI 安抚、心理风险预警（权限含 vent_room 或 *）</p>
-          </div>
-        </div>
-      </a>
-    </div>
-    {% endif %}
-    <div class="col-12 col-md-6 col-lg-4">
-      <a href="{{ url_for('student_self_service_page') }}" class="text-decoration-none">
-        <div class="card card-soft border-0 shadow-sm h-100 rounded-4 settings-tile border-info border-opacity-25">
-          <div class="card-body">
-            <h2 class="h6 fw-bold text-dark mb-1">学生自助</h2>
-            <p class="small text-muted mb-0">个人信息 / 一键求助</p>
-          </div>
-        </div>
-      </a>
-    </div>
-    {% endif %}
-
-    {% if current_role == 'security' %}
-    <div class="col-12 col-md-6 col-lg-4">
-      <a href="{{ url_for('events_page') }}" class="text-decoration-none">
-        <div class="card card-soft border-0 shadow-sm h-100 rounded-4 settings-tile border-warning border-opacity-50">
-          <div class="card-body">
-            <h2 class="h6 fw-bold text-dark mb-1">告警管理</h2>
-            <p class="small text-muted mb-0">事件筛选、处置跟进、导出记录</p>
-          </div>
-        </div>
-      </a>
-    </div>
-    <div class="col-12 col-md-6 col-lg-4">
-      <a href="{{ url_for('admin_devices_page') }}" class="text-decoration-none">
-        <div class="card card-soft border-0 shadow-sm h-100 rounded-4 settings-tile border-warning border-opacity-50">
-          <div class="card-body">
-            <h2 class="h6 fw-bold text-dark mb-1">设备状态与告警控制</h2>
-            <p class="small text-muted mb-0">查看设备在线状态、下发声光报警指令</p>
-          </div>
-        </div>
-      </a>
-    </div>
-    {% endif %}
-
-    {% if current_role == 'admin' %}
-    <div class="col-12 col-md-6 col-lg-4">
-      <a href="{{ url_for('history_page') }}" class="text-decoration-none">
-        <div class="card card-soft border-0 shadow-sm h-100 rounded-4 settings-tile border-primary border-opacity-25">
-          <div class="card-body">
-            <h2 class="h6 fw-bold text-dark mb-1">硬件监测 - 历史数据</h2>
-            <p class="small text-muted mb-0">趋势回溯与区间查询</p>
-          </div>
-        </div>
-      </a>
-    </div>
-    {% endif %}
-
-    {% if current_role == 'admin' %}
-    <div class="col-12 mt-2"><p class="small text-uppercase text-muted fw-semibold mb-2">管理员</p></div>
-    <div class="col-12 col-md-6 col-lg-4">
-      <a href="{{ url_for('admin_devices_page') }}" class="text-decoration-none">
-        <div class="card card-soft border-0 shadow-sm h-100 rounded-4 settings-tile border-primary border-opacity-25">
-          <div class="card-body">
-            <h2 class="h6 fw-bold text-dark mb-1">设备管理</h2>
-            <p class="small text-muted mb-0">设备注册与远程指令</p>
-          </div>
-        </div>
-      </a>
-    </div>
-    <div class="col-12 col-md-6 col-lg-4">
-      <a href="{{ url_for('admin_users_page') }}" class="text-decoration-none">
-        <div class="card card-soft border-0 shadow-sm h-100 rounded-4 settings-tile border-primary border-opacity-25">
-          <div class="card-body">
-            <h2 class="h6 fw-bold text-dark mb-1">用户与权限</h2>
-            <p class="small text-muted mb-0">账号与模块访问控制</p>
-          </div>
-        </div>
-      </a>
-    </div>
-    <div class="col-12 col-md-6 col-lg-4">
-      <a href="{{ url_for('admin_alerts_page') }}" class="text-decoration-none">
-        <div class="card card-soft border-0 shadow-sm h-100 rounded-4 settings-tile border-primary border-opacity-25">
-          <div class="card-body">
-            <h2 class="h6 fw-bold text-dark mb-1">告警规则</h2>
-            <p class="small text-muted mb-0">阈值与通知策略</p>
-          </div>
-        </div>
-      </a>
-    </div>
-    <div class="col-12 col-md-6 col-lg-4">
-      <a href="{{ url_for('admin_audit_page') }}" class="text-decoration-none">
-        <div class="card card-soft border-0 shadow-sm h-100 rounded-4 settings-tile border-primary border-opacity-25">
-          <div class="card-body">
-            <h2 class="h6 fw-bold text-dark mb-1">审计日志</h2>
-            <p class="small text-muted mb-0">操作留痕</p>
-          </div>
-        </div>
-      </a>
-    </div>
-    {% endif %}
-  </div>
+  </section>
+  {% endif %}
 </div>
 {% endblock %}

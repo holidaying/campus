@@ -1,0 +1,203 @@
+{% extends "base.html" %}
+{% block title %}视频线·区域独处频次监测{% endblock %}
+
+{% block content %}
+<!-- 页头：只留一句「谁看什么」，规则细节下沉到统计条与口径块 -->
+<div class="pf-page-head">
+  <div>
+    <h1>视频线 · 区域独处频次监测</h1>
+    <p>先看哪些区域达到独处频次阈值，再回查观测流水核验时段分布</p>
+  </div>
+  <div class="pf-panel-tools">
+    <button type="button" class="pf-btn" id="solRefreshBtn">
+      <svg class="i"><use href="#ic-refresh"/></svg>刷新并重算频次
+    </button>
+    <span class="pf-panel-note" id="solHint">待命</span>
+  </div>
+</div>
+
+<!-- 一、统计层：区域结论先行，观测明细在后 -->
+<div class="pf-stat-strip">
+  <div class="pf-stat pf-stat--lead">
+    <div class="pf-stat-k">观测记录</div>
+    <div class="pf-stat-v pf-num" id="solStatTotal">0<span>条</span></div>
+    <div class="pf-stat-note">最近一次拉取的区域流水</div>
+  </div>
+  <div class="pf-stat">
+    <div class="pf-stat-k">涉及区域</div>
+    <div class="pf-stat-v pf-num" id="solStatZones">0<span>处</span></div>
+    <div class="pf-stat-note">仅区域与镜头标签，不识别个人</div>
+  </div>
+  <div class="pf-stat pf-stat--warn">
+    <div class="pf-stat-k">敏感区域观测</div>
+    <div class="pf-stat-v pf-num" id="solStatSensitive">0<span>次</span></div>
+    <div class="pf-stat-note">落在死角、走廊等区域</div>
+  </div>
+  <div class="pf-stat pf-stat--warn">
+    <div class="pf-stat-k">命中独处窗口</div>
+    <div class="pf-stat-v pf-num" id="solStatWindow">0<span>次</span></div>
+    <div class="pf-stat-note">单人停留时长达到窗口值</div>
+  </div>
+  <div class="pf-stat pf-stat--high">
+    <div class="pf-stat-k">达阈值区域组</div>
+    <div class="pf-stat-v pf-num" id="solStatHit">0<span>组</span></div>
+    <div class="pf-stat-note">同区域 × 同时段频次达标</div>
+  </div>
+  <div class="pf-stat pf-stat--ok">
+    <div class="pf-stat-k">已升级待复核</div>
+    <div class="pf-stat-v pf-num" id="solStatEscalated">0<span>次</span></div>
+    <div class="pf-stat-note">已生成待复核事件</div>
+  </div>
+</div>
+
+<!-- 二、主列表：区域 × 时段频次聚合（原 5 列精简为 4 列） -->
+<section class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">区域 × 时段 频次聚合 <span class="pf-count" id="solGroupsCount">0 组</span></h2>
+    <span class="pf-panel-note" id="solTh">阈值加载中…</span>
+  </div>
+  <div class="card-body pb-3">
+    <div class="pf-expand">
+      <div class="pf-expand-title"><span class="pf-tag pf-tag--warn">边界声明</span></div>
+      <div class="small text-muted mb-2">
+        本页所有结论均为区域层面的统计提示，不构成对任何个体的心理或行为诊断；不得据此向学生、家长或外部转述任何判断性表述。
+      </div>
+      <div class="small text-muted mb-0">重点巡查区域：<span id="solZones"></span></div>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle admin-table">
+      <thead>
+        <tr>
+          <th>区域与时段</th>
+          <th>区域性质</th>
+          <th>独处窗口次数</th>
+          <th>频次判定</th>
+        </tr>
+      </thead>
+      <tbody id="solGroupsTbody"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 三、观测流水：证据明细（原 8 列压缩为 5 列） -->
+<section class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">观测流水 <span class="pf-count" id="solItemsCount">0 条</span></h2>
+    <span class="pf-panel-note">仅区域与镜头标签，不做跨镜比对</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle admin-table">
+      <thead>
+        <tr>
+          <th>观测时间</th>
+          <th>区域</th>
+          <th>时段</th>
+          <th>停留与置信度</th>
+          <th class="text-end">升级状态</th>
+        </tr>
+      </thead>
+      <tbody id="solItemsTbody"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var KIND_CN = { sensitive: "重点巡查区域", normal: "一般区域" };
+  var KIND_TONE = { sensitive: "warn", normal: "mute" };
+
+  function camLabel(v) {
+    var s = String(v || "").trim();
+    return s ? "镜头 " + s : "镜头未标注";
+  }
+
+  async function load() {
+    var hint = document.getElementById("solHint");
+    hint.textContent = "扫描中…";
+    try {
+      const r = await fetch("/api/risk/solitude?limit=200", { credentials: "same-origin", cache: "no-store" });
+      const d = await r.json();
+      if (!r.ok || d.ok === false) throw new Error(d.message || "请求失败");
+      var th = d.thresholds || {};
+      var windowSec = Number(th.window_sec || 0);
+      var freqN = Number(th.freq_n || 0);
+
+      document.getElementById("solTh").textContent =
+        "独处窗口 " + windowSec + " 秒 · 频次阈值 " + freqN + " 次 / " + th.window_days + " 天";
+      document.getElementById("solZones").innerHTML = (th.sensitive_zones || [])
+        .map(function (z) { return PF.tag(z, "mute"); }).join(" ");
+
+      var items = d.items || [];
+      var groups = d.groups || [];
+      var zones = {};
+      var sensitive = 0, inWindow = 0, escalated = 0;
+      items.forEach(function (o) {
+        if (o.zone) zones[o.zone] = 1;
+        if (o.zone_kind === "sensitive") sensitive += 1;
+        if (windowSec && Number(o.duration_sec || 0) >= windowSec) inWindow += 1;
+        if (o.escalated) escalated += 1;
+      });
+      var hitGroups = groups.filter(function (g) { return Number(g.c || 0) >= freqN; }).length;
+
+      PF.fillStats(
+        { total: items.length, zones: Object.keys(zones).length, sensitive: sensitive,
+          inWindow: inWindow, hit: hitGroups, escalated: escalated },
+        [["total", "solStatTotal", "条"], ["zones", "solStatZones", "处"],
+         ["sensitive", "solStatSensitive", "次"], ["inWindow", "solStatWindow", "次"],
+         ["hit", "solStatHit", "组"], ["escalated", "solStatEscalated", "次"]]
+      );
+      PF.setCount("solGroupsCount", groups.length, "组");
+      PF.setCount("solItemsCount", items.length);
+
+      var gt = document.getElementById("solGroupsTbody");
+      if (!groups.length) {
+        PF.empty(gt, 4, "统计窗口内暂无达到独处窗口的观测");
+      } else {
+        gt.innerHTML = groups.map(function (g) {
+          var hit = Number(g.c || 0) >= freqN;
+          var slot = PF.esc(g.time_slot);
+          return '<tr class="' + (hit ? "pf-row--high" : "") + '">' +
+            '<td><div class="pf-cell-main">' + PF.esc(g.zone || "未标注区域") + '</div>' +
+            '<div class="pf-cell-sub">' + slot + ':00 – ' + slot + ':59</div></td>' +
+            '<td>' + PF.tag(KIND_CN[g.zone_kind] || "一般区域", KIND_TONE[g.zone_kind] || "mute") + '</td>' +
+            '<td><div class="pf-cell-main pf-num">' + PF.esc(g.c) + ' 次</div>' +
+            '<div class="pf-cell-sub">窗口内单人停留达标</div></td>' +
+            '<td>' + (hit ? PF.tag("孤立倾向 · 已升级", "high") : PF.tag("未达阈值", "mute")) + '</td>' +
+            '</tr>';
+        }).join("");
+      }
+
+      var it = document.getElementById("solItemsTbody");
+      if (!items.length) {
+        PF.empty(it, 5, "暂无观测记录");
+      } else {
+        it.innerHTML = items.map(function (o) {
+          var conf = o.confidence == null ? "—" : Number(o.confidence).toFixed(2);
+          var hit = windowSec && Number(o.duration_sec || 0) >= windowSec;
+          return '<tr class="' + (o.escalated ? "pf-row--high" : (hit ? "pf-row--medium" : "")) + '">' +
+            '<td><div class="pf-cell-main">' + PF.time(o.observed_at) + '</div>' +
+            '<div class="pf-cell-sub">' + camLabel(o.cam_label) + '</div></td>' +
+            '<td><div class="pf-cell-main">' + PF.esc(o.zone || "未标注区域") + '</div>' +
+            '<div class="pf-cell-sub">' + (KIND_CN[o.zone_kind] || "一般区域") + '</div></td>' +
+            '<td><div class="pf-cell-main pf-num">' + PF.esc(o.time_slot) + ' 时</div></td>' +
+            '<td><div class="pf-cell-main pf-num">' + PF.esc(o.duration_sec) + ' 秒</div>' +
+            '<div class="pf-cell-sub">置信度 ' + conf + '</div></td>' +
+            '<td class="text-end">' + (o.escalated ? PF.tag("已升级待复核", "high") : PF.tag("未升级", "mute")) + '</td>' +
+            '</tr>';
+        }).join("");
+      }
+
+      var s = (d.scan && d.scan.video) || {};
+      hint.textContent = "已更新 · 聚合组 " + (s.candidate_groups || 0) + " · 本轮新升级区域 " + (s.escalated_zones || 0);
+    } catch (e) {
+      hint.textContent = "加载失败：" + e.message;
+    }
+  }
+  document.getElementById("solRefreshBtn").addEventListener("click", load);
+  load();
+})();
+</script>
+{% endblock %}

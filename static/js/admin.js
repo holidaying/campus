@@ -44,13 +44,13 @@
     if (pieDom) {
       _pieChart = _pieChart || echarts.init(pieDom);
       _pieChart.setOption({
-        color: ["#48cae4", "#ced4da"],
+        color: ["#4c8dff", "#ced4da"],
         tooltip: { trigger: "item" },
         series: [
           {
             type: "pie",
             radius: ["42%", "70%"],
-            label: { color: "#0a5f73" },
+            label: { color: "#16233a" },
             data: [
               { name: "在线", value: on || 0.001 },
               { name: "离线", value: off || 0.001 },
@@ -75,15 +75,15 @@
         tooltip: { trigger: "axis" },
         grid: { left: "12%", right: "8%", top: "8%", bottom: "8%" },
         xAxis: { type: "value", max: 100, axisLabel: { formatter: "{value}%" } },
-        yAxis: { type: "category", data: zones, axisLabel: { color: "#5c6b7a" } },
+        yAxis: { type: "category", data: zones, axisLabel: { color: "#4c5f7c" } },
         series: [
           {
             type: "bar",
             data: zones.map((z) => Math.round((zoneMap[z].on / zoneMap[z].total) * 1000) / 10),
             itemStyle: {
               color: new echarts.graphic.LinearGradient(0, 0, 1, 0, [
-                { offset: 0, color: "#90e0ef" },
-                { offset: 1, color: "#0077b6" },
+                { offset: 0, color: "#a8c8ff" },
+                { offset: 1, color: "#0b4fcb" },
               ]),
             },
           },
@@ -102,9 +102,9 @@
             min: 0,
             max: 100,
             splitNumber: 10,
-            axisLine: { lineStyle: { width: 12, color: [[0.4, "#f4a261"], [0.7, "#ffd166"], [1, "#06d6a0"]] } },
+            axisLine: { lineStyle: { width: 12, color: [[0.4, "#b45309"], [0.7, "#8f6400"], [1, "#0e7a4a"]] } },
             pointer: { width: 5 },
-            detail: { valueAnimation: true, formatter: "{value}", color: "#0a5f73", fontSize: 22 },
+            detail: { valueAnimation: true, formatter: "{value}", color: "#16233a", fontSize: 22 },
             data: [{ value: score, name: "在线率" }],
           },
         ],
@@ -112,44 +112,119 @@
     }
   }
 
+  const DEV_TYPE_CN = { esp32: "AI 视频终端", stm32: "环境传感终端" };
+  const DEV_CMD_CN = {
+    restart: "重启设备",
+    sync: "同步配置",
+    calibrate: "传感器校准",
+    selftest: "自检上报",
+  };
+  let _devAll = [];
+
+  function devTypeCn(t) {
+    const key = String(t || "").toLowerCase();
+    return DEV_TYPE_CN[key] || "通用传感终端";
+  }
+
+  function fillDevStats(items) {
+    const total = items.length;
+    const online = items.filter(isDeviceOnline).length;
+    const zones = new Set(items.map((d) => (d.zone || "").trim()).filter(Boolean)).size;
+    window.PF.fillStats(
+      {
+        total: total,
+        online: online,
+        offline: total - online,
+        zones: zones,
+        rate: total ? Math.round((online / total) * 100) : 0,
+      },
+      [
+        ["total", "dev-stat-total", "台"],
+        ["online", "dev-stat-online", "台"],
+        ["offline", "dev-stat-offline", "台"],
+        ["zones", "dev-stat-zones", "处"],
+        ["rate", "dev-stat-rate", "%"],
+      ]
+    );
+  }
+
+  function syncDevZoneFilter(items) {
+    const sel = document.getElementById("dev-filter-zone");
+    if (!sel) return;
+    const cur = sel.value;
+    const zones = [...new Set(items.map((d) => (d.zone || "").trim()).filter(Boolean))].sort();
+    sel.innerHTML =
+      `<option value="">全部区域</option>` +
+      zones.map((z) => `<option value="${escAttr(z)}">${esc(z)}</option>`).join("");
+    if (zones.some((z) => z === cur)) sel.value = cur;
+  }
+
+  function renderDevTable() {
+    const tb = document.getElementById("admin-dev-tbody");
+    if (!tb) return;
+    const zone = (document.getElementById("dev-filter-zone") || {}).value || "";
+    const status = (document.getElementById("dev-filter-status") || {}).value || "";
+    const kw = String(((document.getElementById("dev-filter-kw") || {}).value || "")).trim().toLowerCase();
+    const rows = _devAll.filter((d) => {
+      if (zone && (d.zone || "").trim() !== zone) return false;
+      if (status && (isDeviceOnline(d) ? "online" : "offline") !== status) return false;
+      if (kw) {
+        const hay = `${d.device_id || ""} ${d.name || ""} ${d.location || ""} ${d.zone || ""}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    });
+    pfSetCount("dev-count", rows.length, "台");
+    if (!rows.length) {
+      pfEmpty(tb, 6, _devAll.length ? "没有符合筛选条件的设备" : "暂无在册设备，请先完成预注册");
+      return;
+    }
+    tb.innerHTML = rows
+      .map(
+        (d) => `
+        <tr>
+          <td>
+            <div class="pf-cell-main">${esc(d.name || d.device_id)}</div>
+            <div class="pf-cell-sub"><span class="pf-id">${esc(d.device_id)}</span></div>
+          </td>
+          <td>${pfTag(devTypeCn(d.device_type), d.device_type === "esp32" ? "info" : "mute")}</td>
+          <td>
+            <div class="pf-cell-main">${esc(d.zone || "未分区")}</div>
+            <div class="pf-cell-sub">${esc(pfClip(d.location || "未标注位置", 22))}</div>
+          </td>
+          <td>${isDeviceOnline(d) ? pfTag("在线", "ok") : pfTag("离线", "mute")}</td>
+          <td class="pf-cell-sub">${esc(pfTime(d.last_seen))}</td>
+          <td class="text-end text-nowrap">
+            <span class="pf-act-group">
+              <button type="button" class="pf-act" data-dev-cfg="${escAttr(d.device_id)}">配置</button>
+              <button type="button" class="pf-act pf-act--warn" data-dev-rst="${escAttr(d.device_id)}">重启</button>
+              <button type="button" class="pf-act pf-act--mute" data-dev-del="${escAttr(d.device_id)}">删除</button>
+            </span>
+          </td>
+        </tr>`
+      )
+      .join("");
+    tb.querySelectorAll("[data-dev-cfg]").forEach((btn) =>
+      btn.addEventListener("click", () => openDevModal(btn.getAttribute("data-dev-cfg")))
+    );
+    tb.querySelectorAll("[data-dev-rst]").forEach((btn) =>
+      btn.addEventListener("click", () => sendDevCmd(btn.getAttribute("data-dev-rst"), "restart"))
+    );
+    tb.querySelectorAll("[data-dev-del]").forEach((btn) =>
+      btn.addEventListener("click", () => deleteDev(btn.getAttribute("data-dev-del")))
+    );
+  }
+
   async function loadDevicesPage() {
     const loading = document.getElementById("admin-dev-loading");
     if (loading) loading.classList.remove("d-none");
     try {
       const data = await adminFetch("/api/admin/devices");
-      const items = data.items || [];
-      renderDeviceCharts(items);
-      const tb = document.getElementById("admin-dev-tbody");
-      if (tb) {
-        tb.innerHTML = items
-          .map(
-            (d) => `
-          <tr>
-            <td class="ps-3 font-monospace small">${esc(d.device_id)}</td>
-            <td>${esc(d.name)}</td>
-            <td><span class="badge rounded-pill ${d.device_type === "esp32" ? "text-bg-info" : "text-bg-secondary"}">${esc(d.device_type)}</span></td>
-            <td>${esc(d.zone)}</td>
-            <td>${esc(d.location)}</td>
-            <td>${isDeviceOnline(d) ? '<span class="text-success">在线</span>' : '<span class="text-muted">离线</span>'}</td>
-            <td class="small text-muted">${esc(d.last_seen || "—")}</td>
-            <td class="text-end pe-3 text-nowrap">
-              <button type="button" class="btn btn-sm btn-outline-primary rounded-2 me-1" data-dev-cfg="${escAttr(d.device_id)}">配置</button>
-              <button type="button" class="btn btn-sm btn-outline-warning rounded-2 me-1" data-dev-rst="${escAttr(d.device_id)}">重启</button>
-              <button type="button" class="btn btn-sm btn-outline-danger rounded-2" data-dev-del="${escAttr(d.device_id)}">删除</button>
-            </td>
-          </tr>`
-          )
-          .join("");
-        tb.querySelectorAll("[data-dev-cfg]").forEach((btn) =>
-          btn.addEventListener("click", () => openDevModal(btn.getAttribute("data-dev-cfg")))
-        );
-        tb.querySelectorAll("[data-dev-rst]").forEach((btn) =>
-          btn.addEventListener("click", () => sendDevCmd(btn.getAttribute("data-dev-rst"), "restart"))
-        );
-        tb.querySelectorAll("[data-dev-del]").forEach((btn) =>
-          btn.addEventListener("click", () => deleteDev(btn.getAttribute("data-dev-del")))
-        );
-      }
+      _devAll = data.items || [];
+      renderDeviceCharts(_devAll);
+      fillDevStats(_devAll);
+      syncDevZoneFilter(_devAll);
+      renderDevTable();
     } catch (e) {
       showErr(e);
     } finally {
@@ -170,13 +245,14 @@
   }
 
   async function sendDevCmd(deviceId, command) {
-    if (!confirm(`确认向 ${deviceId} 下发「${command}」？`)) return;
+    const cn = DEV_CMD_CN[command] || "远程指令";
+    if (!confirm(`确认向设备 ${deviceId} 下发「${cn}」指令？`)) return;
     try {
       await adminFetch("/api/admin/devices/command", {
         method: "POST",
         body: JSON.stringify({ device_id: deviceId, command }),
       });
-      alert("指令已写入（pending_command），硬件轮询或网关可拉取执行）");
+      alert(`「${cn}」指令已写入待执行队列，设备下次心跳或轮询时生效`);
       loadDevicesPage();
     } catch (e) {
       showErr(e);
@@ -184,7 +260,7 @@
   }
 
   async function deleteDev(deviceId) {
-    if (!confirm(`删除设备 ${deviceId}？`)) return;
+    if (!confirm(`确认删除设备 ${deviceId}？删除后该设备的历史事件仍会保留。`)) return;
     try {
       await adminFetch(`/api/admin/devices?device_id=${encodeURIComponent(deviceId)}`, { method: "DELETE" });
       loadDevicesPage();
@@ -252,6 +328,19 @@
     document.getElementById("dev-btn-refresh")?.addEventListener("click", loadDevicesPage);
     document.getElementById("dev-btn-add")?.addEventListener("click", addDevice);
     document.getElementById("dev-edit-save")?.addEventListener("click", saveDevModal);
+    ["dev-filter-zone", "dev-filter-status"].forEach((id) =>
+      document.getElementById(id)?.addEventListener("change", renderDevTable)
+    );
+    document.getElementById("dev-filter-kw")?.addEventListener("input", renderDevTable);
+    document.getElementById("dev-filter-reset")?.addEventListener("click", () => {
+      const z = document.getElementById("dev-filter-zone");
+      const s = document.getElementById("dev-filter-status");
+      const k = document.getElementById("dev-filter-kw");
+      if (z) z.value = "";
+      if (s) s.value = "";
+      if (k) k.value = "";
+      renderDevTable();
+    });
     window.addEventListener("resize", () => {
       _pieChart?.resize();
       _zoneChart?.resize();
@@ -259,54 +348,120 @@
     });
   }
 
+  const ROLE_CN = { admin: "管理员", teacher: "教师", security: "安保", student: "学生" };
+  const ROLE_TONE = { admin: "high", teacher: "info", security: "warn", student: "ok" };
+  const MODULE_CN = {
+    home: "总览首页",
+    events: "事件记录",
+    statistics: "统计分析",
+    cockpit: "指挥大屏",
+    alerts: "告警调度",
+    reports: "教师上报",
+    devices: "设备管理",
+    users: "用户权限",
+    audit: "审计日志",
+    vent_room: "学生倾诉室",
+    leave: "请假通行证",
+    gate_absence: "门禁缺勤",
+    risk_voice: "语音风险",
+    risk_solitude: "独处监测",
+  };
+  let _usersAll = [];
+
+  function roleCn(r) {
+    return ROLE_CN[String(r || "").toLowerCase()] || "其他角色";
+  }
+
+  function listCn(arr, allText, dict) {
+    const a = Array.isArray(arr) ? arr : [];
+    if (!a.length || a.includes("*")) return allText;
+    return a.map((k) => (dict ? MODULE_CN[String(k)] || String(k) : String(k))).join("、");
+  }
+
+  function fillUserStats(items) {
+    const c = { total: items.length, admin: 0, teacher: 0, security: 0, student: 0 };
+    items.forEach((u) => {
+      const r = String(u.role || "").toLowerCase();
+      if (c[r] != null) c[r] += 1;
+    });
+    window.PF.fillStats(c, [
+      ["total", "user-stat-total", "个"],
+      ["admin", "user-stat-admin", "个"],
+      ["teacher", "user-stat-teacher", "个"],
+      ["security", "user-stat-security", "个"],
+      ["student", "user-stat-student", "个"],
+    ]);
+  }
+
+  function renderUsersTable() {
+    const tb = document.getElementById("admin-users-tbody");
+    if (!tb) return;
+    const role = (document.getElementById("user-filter-role") || {}).value || "";
+    const kw = String(((document.getElementById("user-filter-kw") || {}).value || "")).trim().toLowerCase();
+    const rows = _usersAll.filter((u) => {
+      if (role && String(u.role || "").toLowerCase() !== role) return false;
+      if (kw) {
+        const hay = `${u.username || ""} ${u.display_name || ""}`.toLowerCase();
+        if (!hay.includes(kw)) return false;
+      }
+      return true;
+    });
+    pfSetCount("user-count", rows.length, "个");
+    if (!rows.length) {
+      pfEmpty(tb, 5, _usersAll.length ? "没有符合筛选条件的账号" : "暂无账号，请先新建");
+      return;
+    }
+    tb.innerHTML = rows
+      .map(
+        (u) => `
+        <tr>
+          <td>
+            <div class="pf-cell-main">${esc(u.username)}</div>
+            <div class="pf-cell-sub">${esc(pfClip(u.display_name || "未设置显示名", 20))}<span class="pf-id ms-1">#${u.id}</span></div>
+          </td>
+          <td>${pfTag(roleCn(u.role), ROLE_TONE[String(u.role || "").toLowerCase()] || "mute")}</td>
+          <td class="pf-cell-sub">${esc(listCn(u.allowed_modules, "全部模块", true))}</td>
+          <td class="pf-cell-sub">${esc(listCn(u.allowed_zones, "全部区域", false))}</td>
+          <td class="text-end text-nowrap">
+            <span class="pf-act-group">
+              <button type="button" class="pf-act" data-u-edit="${u.id}">编辑权限</button>
+              <button type="button" class="pf-act pf-act--mute" data-u-del="${u.id}">删除</button>
+            </span>
+          </td>
+        </tr>`
+      )
+      .join("");
+    tb.querySelectorAll("[data-u-edit]").forEach((btn) =>
+      btn.addEventListener("click", () => editUser(Number(btn.getAttribute("data-u-edit"))))
+    );
+    tb.querySelectorAll("[data-u-del]").forEach((btn) =>
+      btn.addEventListener("click", () => delUser(Number(btn.getAttribute("data-u-del"))))
+    );
+  }
+
   async function loadUsers() {
     try {
       const data = await adminFetch("/api/admin/users");
-      const tb = document.getElementById("admin-users-tbody");
-      if (!tb) return;
-      tb.innerHTML = (data.items || [])
-        .map(
-          (u) => `
-        <tr>
-          <td class="ps-3">${u.id}</td>
-          <td>${esc(u.username)}</td>
-          <td>${esc(u.display_name || "—")}</td>
-          <td><span class="badge rounded-pill ${
-            u.role === "admin"
-              ? "text-bg-danger"
-              : u.role === "teacher"
-                ? "text-bg-primary"
-                : u.role === "security"
-                  ? "text-bg-warning"
-                  : "text-bg-secondary"
-          }">${esc(u.role)}</span></td>
-          <td class="small font-monospace">${esc(JSON.stringify(u.allowed_modules || ["*"]))}</td>
-          <td class="small font-monospace">${esc(JSON.stringify(u.allowed_zones || ["*"]))}</td>
-          <td class="text-end pe-3">
-            <button type="button" class="btn btn-sm btn-outline-primary rounded-2 me-1" data-u-edit="${u.id}">编辑</button>
-            <button type="button" class="btn btn-sm btn-outline-danger rounded-2" data-u-del="${u.id}">删除</button>
-          </td>
-        </tr>`
-        )
-        .join("");
-      tb.querySelectorAll("[data-u-edit]").forEach((btn) =>
-        btn.addEventListener("click", () => editUser(Number(btn.getAttribute("data-u-edit"))))
-      );
-      tb.querySelectorAll("[data-u-del]").forEach((btn) =>
-        btn.addEventListener("click", () => delUser(Number(btn.getAttribute("data-u-del"))))
-      );
+      _usersAll = data.items || [];
+      fillUserStats(_usersAll);
+      renderUsersTable();
     } catch (e) {
       showErr(e);
     }
   }
 
   async function editUser(id) {
-    const role = prompt("角色 admin/teacher/student/security", "teacher");
+    const role = prompt("请输入新角色编号：1 管理员 / 2 教师 / 3 安保 / 4 学生", "2");
     if (!role) return;
-    const pwd = prompt("新密码（留空不改）", "");
-    const mods = prompt('模块 JSON，如 ["*"]；学生倾诉室需含 "vent_room"，例 ["vent_room"]', '["*"]');
-    const zones = prompt('区域 JSON，如 ["*"] 或 ["教学楼"]', '["*"]');
-    const body = { role };
+    const roleKey = { "1": "admin", "2": "teacher", "3": "security", "4": "student" }[role.trim()];
+    if (!roleKey) {
+      alert("角色编号无效，请输入 1~4");
+      return;
+    }
+    const pwd = prompt("新密码（留空表示不修改）", "");
+    const mods = prompt('可访问模块，格式如 ["*"] 或 ["home","events"]；学生倾诉室需含 "vent_room"', '["*"]');
+    const zones = prompt('可访问区域，格式如 ["*"] 或 ["教学楼"]', '["*"]');
+    const body = { role: roleKey };
     if (pwd && pwd.trim()) body.password = pwd.trim();
     try {
       if (mods) body.allowed_modules = JSON.parse(mods);
@@ -364,12 +519,21 @@
   function initUsers() {
     loadUsers();
     document.getElementById("u-btn-create")?.addEventListener("click", createUser);
+    document.getElementById("user-filter-role")?.addEventListener("change", renderUsersTable);
+    document.getElementById("user-filter-kw")?.addEventListener("input", renderUsersTable);
+    document.getElementById("user-filter-reset")?.addEventListener("click", () => {
+      const r = document.getElementById("user-filter-role");
+      const k = document.getElementById("user-filter-kw");
+      if (r) r.value = "";
+      if (k) k.value = "";
+      renderUsersTable();
+    });
   }
 
   function buildRuleTrendOption(rows) {
     const dates = [...new Set(rows.map((r) => r.d))].sort();
     const types = [...new Set(rows.map((r) => r.event_type))];
-    const colors = ["#0077b6", "#48cae4", "#f4a261", "#ef476f", "#06d6a0", "#7209b7"];
+    const colors = ["#0b4fcb", "#4c8dff", "#b45309", "#c62828", "#0e7a4a", "#5e748f"];
     return {
       color: colors,
       tooltip: { trigger: "axis" },
@@ -409,7 +573,7 @@
             <td>${esc(m.location_substr || "—")}</td>
             <td class="small">${esc(m.until_ts)}</td>
             <td>${esc(m.reason || "—")}</td>
-            <td class="text-end pe-3"><button type="button" class="btn btn-sm btn-outline-danger rounded-2" data-mute-del="${m.id}">解除</button></td>
+            <td class="text-end pe-3"><button type="button" class="pf-act pf-act--warn" data-mute-del="${m.id}">解除</button></td>
           </tr>`
           )
           .join("");
@@ -509,6 +673,24 @@
     }
   }
 
+  // 轻量列表：统一复用 pf-list.js，页面只保留统计条字段映射
+  const PF_STAT_FIELDS = [
+    ["pending", "ai-stat-pending", "条"],
+    ["high_pending", "ai-stat-high", "条"],
+    ["to_push", "ai-stat-push", "条"],
+    ["today", "ai-stat-today", "条"],
+    ["closed", "ai-stat-closed", "条"],
+    ["areas", "ai-stat-areas", "处"],
+  ];
+  const pfRisk = window.PF.risk;
+  const pfRowClass = window.PF.rowClass;
+  const pfTag = window.PF.tag;
+  const pfTime = window.PF.time;
+  const pfClip = window.PF.clip;
+  const pfEmpty = window.PF.empty;
+  const pfSetCount = window.PF.setCount;
+  const fillPfStats = (stats) => window.PF.fillStats(stats, PF_STAT_FIELDS);
+
   let _adminUsersTeacher = [];
   let _adminUsersSecurity = [];
 
@@ -539,31 +721,37 @@
     const data = await adminFetch("/api/admin/reports?page=1&page_size=50");
     const items = data.items || [];
     const pending = items.filter((x) => x.status === "待处置" || x.status === "处置中").length;
-    const done = items.filter((x) => x.status === "已完成" || x.status === "已归档").length;
-    const pEl = document.getElementById("admin-report-pending");
-    const dEl = document.getElementById("admin-report-done");
-    if (pEl) pEl.textContent = String(pending);
-    if (dEl) dEl.textContent = String(done);
+    pfSetCount("admin-report-count", items.length);
     if (!items.length) {
-      tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">暂无教师上报记录</td></tr>';
+      pfEmpty(tb, 6, "暂无教师上报记录");
       return;
     }
     tb.innerHTML = items
       .map(
-        (r) => `
+        (r) => {
+          const done = r.status === "已完成" || r.status === "已归档";
+          return `
       <tr>
-        <td class="ps-3">#${r.report_id}</td>
-        <td>${esc(r.teacher_username || "—")}</td>
-        <td>${esc(r.area || "—")}</td>
-        <td>${esc(r.location_hint || "—")}</td>
-        <td class="small">${esc(r.abnormal_behavior || "—")}<div class="text-muted">${esc((r.supplement_info || "").slice(0, 30))}</div></td>
-        <td><span class="badge rounded-pill ${r.status === "已完成" || r.status === "已归档" ? "text-bg-secondary" : "text-bg-warning"}">${esc(r.status || "待处置")}</span></td>
-        <td class="text-end pe-3 text-nowrap">
-          <button type="button" class="btn btn-sm btn-outline-primary rounded-2 me-1" data-rep-view="${r.report_id}">详情</button>
-          <button type="button" class="btn btn-sm btn-outline-success rounded-2 me-1" data-rep-assign="${r.report_id}">分派安保</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary rounded-2" data-rep-status="${r.report_id}">改状态</button>
+        <td>
+          <div class="pf-cell-main">${esc(r.teacher_username || "—")}</div>
+          <div class="pf-cell-sub">${esc(r.area || "未标注片区")} · #${r.report_id}</div>
         </td>
-      </tr>`
+        <td>${esc(r.location_hint || "—")}</td>
+        <td>
+          <div class="pf-cell-main">${esc(pfClip(r.abnormal_behavior || "—", 42))}</div>
+          ${r.supplement_info ? `<div class="pf-cell-sub">${esc(pfClip(r.supplement_info, 40))}</div>` : ""}
+        </td>
+        <td>${pfTag(r.status || "待处置", done ? "ok" : "warn")}</td>
+        <td class="text-nowrap">${esc(pfTime(r.report_time))}</td>
+        <td class="text-end">
+          <div class="pf-act-group">
+            <button type="button" class="pf-act" data-rep-view="${r.report_id}">详情</button>
+            <button type="button" class="pf-act" data-rep-assign="${r.report_id}">分派</button>
+            <button type="button" class="pf-act pf-act--mute" data-rep-status="${r.report_id}">改状态</button>
+          </div>
+        </td>
+      </tr>`;
+        }
       )
       .join("");
     tb.querySelectorAll("[data-rep-view]").forEach((b) =>
@@ -575,6 +763,7 @@
     tb.querySelectorAll("[data-rep-status]").forEach((b) =>
       b.addEventListener("click", () => updateAdminReportStatus(Number(b.getAttribute("data-rep-status"))))
     );
+    return pending;
   }
 
   async function viewAdminReportDetail(reportId) {
@@ -640,88 +829,83 @@
     const data = await adminFetch(`/api/admin/ai-alerts?${q.toString()}`);
     const archivedData = await adminFetch("/api/admin/ai-alerts?limit=80&pending_only=0");
     const items = data.items || [];
-    const archivedItems = (archivedData.items || []).filter((x) => String(x.status || "").toLowerCase() === "closed");
+    const archivedItems = (archivedData.items || []).filter((x) => String(x.status || "").toLowerCase() !== "open");
+    fillPfStats(data.stats);
+    pfSetCount("admin-ai-count", items.length);
     if (!items.length) {
-      tb.innerHTML = '<tr><td colspan="9" class="text-center text-muted py-3">暂无待调度告警</td></tr>';
+      pfEmpty(tb, 7, "暂无待调度告警，可放宽筛选条件再查");
     } else {
-      const riskBadge = (lv) => {
-        const s = String(lv || "").toLowerCase();
-        if (s === "high") return '<span class="badge rounded-pill text-bg-danger">高</span>';
-        if (s === "medium") return '<span class="badge rounded-pill text-bg-warning">中</span>';
-        return '<span class="badge rounded-pill text-bg-success">低</span>';
-      };
       tb.innerHTML = items
         .map(
-          (x) => `
-      <tr class="${String(x.risk_level || "").toLowerCase() === "high" ? "table-danger" : ""}">
-        <td class="ps-3"><input type="checkbox" class="form-check-input" data-ai-select="${x.id}"></td>
-        <td class="ps-3">#${x.id}</td>
-        <td>${esc(x.device_id || "系统AI")}</td>
-        <td>${esc(x.event_type || "—")}</td>
-        <td>${esc(x.location || "—")}</td>
-        <td>${riskBadge(x.risk_level)}</td>
-        <td class="small text-muted">${esc(x.created_at || "—")}</td>
-        <td><span class="badge rounded-pill ${x.dispatch_state === "待推送" ? "text-bg-warning" : "text-bg-secondary"}">${esc(x.dispatch_state || "待处理")}</span></td>
-        <td class="text-end pe-3 text-nowrap">
-          <button type="button" class="btn btn-sm btn-outline-primary rounded-2 me-1" data-ai-push-t="${x.id}">推送至教师</button>
-          <button type="button" class="btn btn-sm btn-outline-warning rounded-2 me-1" data-ai-push-s="${x.id}">推送至安保</button>
-          <button type="button" class="btn btn-sm btn-outline-secondary rounded-2" data-ai-invalid="${x.id}">标记无效</button>
+          (x) => {
+            const level = String(x.risk_level || "").toLowerCase();
+            const tone = level === "high" ? "high" : level === "medium" ? "warn" : "info";
+            const scale = [
+              Number(x.people_count || 0) > 0 ? `${x.people_count} 人` : "",
+              x.risk_score != null ? `分值 ${Number(x.risk_score).toFixed(2)}` : "",
+            ]
+              .filter(Boolean)
+              .join(" · ");
+            return `
+      <tr class="${pfRowClass(level)}">
+        <td><input type="checkbox" class="form-check-input" data-ai-select="${x.id}"></td>
+        <td>
+          <div class="pf-cell-main">${esc(x.event_type_label || x.event_type || "待归类事件")}</div>
+          <div class="pf-cell-sub">
+            ${esc(pfClip(x.alarm_reason || x.suggestion || "", 40)) || "暂无摘要"}
+            <span class="pf-id">#${x.id}</span> ${esc(x.source_label || "AI 视频研判")}
+          </div>
         </td>
-      </tr>`
+        <td>
+          <div class="pf-cell-main">${esc(x.location || "—")}</div>
+          <div class="pf-cell-sub">${esc(scale || "规模未记录")}</div>
+        </td>
+        <td>${pfRisk(x)}</td>
+        <td class="text-nowrap">${esc(pfTime(x.created_at))}</td>
+        <td>${pfTag(x.status_label || "待处置", tone)}</td>
+        <td class="text-end">
+          <div class="pf-act-group">
+            <button type="button" class="pf-act" data-ai-push-t="${x.id}">推送教师</button>
+            <button type="button" class="pf-act pf-act--warn" data-ai-push-s="${x.id}">推送安保</button>
+            <button type="button" class="pf-act pf-act--mute" data-ai-invalid="${x.id}">标记无效</button>
+          </div>
+        </td>
+      </tr>`;
+          }
         )
         .join("");
-      tb.querySelectorAll("[data-ai-push-t]").forEach((b) =>
-        b.addEventListener("click", async () => {
-          await adminFetch(`/api/admin/ai-alerts/${b.getAttribute("data-ai-push-t")}/action`, {
-            method: "POST",
-            body: JSON.stringify({ action: "push_teacher" }),
-          });
-          loadAdminPushLogs();
-          loadAdminAiAlerts();
-        })
-      );
-      tb.querySelectorAll("[data-ai-push-s]").forEach((b) =>
-        b.addEventListener("click", async () => {
-          await adminFetch(`/api/admin/ai-alerts/${b.getAttribute("data-ai-push-s")}/action`, {
-            method: "POST",
-            body: JSON.stringify({ action: "push_security" }),
-          });
-          loadAdminPushLogs();
-          loadAdminAiAlerts();
-        })
-      );
-      tb.querySelectorAll("[data-ai-invalid]").forEach((b) =>
-        b.addEventListener("click", async () => {
-          await adminFetch(`/api/admin/ai-alerts/${b.getAttribute("data-ai-invalid")}/action`, {
-            method: "POST",
-            body: JSON.stringify({ action: "invalid" }),
-          });
-          loadAdminAiAlerts();
-        })
-      );
+      const act = (attr, action, thenLogs) =>
+        tb.querySelectorAll(`[data-${attr}]`).forEach((b) =>
+          b.addEventListener("click", async () => {
+            await adminFetch(`/api/admin/ai-alerts/${b.getAttribute(`data-${attr}`)}/action`, {
+              method: "POST",
+              body: JSON.stringify({ action }),
+            });
+            if (thenLogs) loadAdminPushLogs().catch(() => {});
+            loadAdminAiAlerts().catch(showErr);
+          })
+        );
+      act("ai-push-t", "push_teacher", true);
+      act("ai-push-s", "push_security", true);
+      act("ai-invalid", "invalid", false);
     }
     if (archivedTb) {
-      const riskBadge = (lv) => {
-        const s = String(lv || "").toLowerCase();
-        if (s === "high") return '<span class="badge rounded-pill text-bg-danger">高</span>';
-        if (s === "medium") return '<span class="badge rounded-pill text-bg-warning">中</span>';
-        return '<span class="badge rounded-pill text-bg-success">低</span>';
-      };
       if (!archivedItems.length) {
-        archivedTb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">暂无已处理告警</td></tr>';
+        pfEmpty(archivedTb, 5, "暂无已处置告警");
       } else {
         archivedTb.innerHTML = archivedItems
           .slice(0, 100)
           .map(
             (x) => `
           <tr>
-            <td class="ps-3">#${x.id}</td>
-            <td>${esc(x.device_id || "系统AI")}</td>
-            <td>${esc(x.event_type || "—")}</td>
+            <td>
+              <div class="pf-cell-main">${esc(x.event_type_label || x.event_type || "待归类事件")}</div>
+              <div class="pf-cell-sub"><span class="pf-id">#${x.id}</span> ${esc(x.source_label || "")}</div>
+            </td>
             <td>${esc(x.location || "—")}</td>
-            <td>${riskBadge(x.risk_level)}</td>
-            <td class="small text-muted">${esc(x.created_at || "—")}</td>
-            <td><span class="badge rounded-pill text-bg-secondary">已处理</span></td>
+            <td>${pfRisk(x)}</td>
+            <td class="text-nowrap">${esc(pfTime(x.created_at))}</td>
+            <td>${pfTag(x.status_label || "已闭环", "ok")}</td>
           </tr>`
           )
           .join("");
@@ -739,28 +923,43 @@
       return;
     }
     el.innerHTML = items
-      .map((x, i) => `<li class="mb-2 pb-2 border-bottom border-light"><span class="text-dark fw-medium">${i + 1}. ${esc(x.area || "未标注区域")}</span><br><span class="small">事件 ${x.count || 0} 次 · 均风险 ${x.avg_risk ?? "—"}</span></li>`)
+      .map(
+        (x, i) => `<li class="pf-rank-item">
+          <span class="pf-rank-no${i < 3 ? " pf-rank-no--top" : ""}">${i + 1}</span>
+          <span class="pf-rank-body">
+            <span class="pf-cell-main">${esc(x.area || "未标注区域")}</span>
+            <span class="pf-cell-sub">事件 ${x.count || 0} 次 · 均风险 ${x.avg_risk ?? "—"}</span>
+          </span>
+        </li>`
+      )
       .join("");
   }
+
+  const PUSH_STATUS_CN = { sent: "已送达", delivered: "已送达", queued: "排队中", failed: "发送失败" };
 
   async function loadAdminPushLogs() {
     const tb = document.getElementById("admin-push-logs-tbody");
     if (!tb) return;
     const data = await adminFetch("/api/admin/push/logs?page=1&page_size=30");
     const items = data.items || [];
+    pfSetCount("admin-push-log-count", items.length);
     if (!items.length) {
-      tb.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-3">暂无推送记录</td></tr>';
+      pfEmpty(tb, 4, "暂无推送记录");
       return;
     }
     tb.innerHTML = items
       .map((x) => {
         const c = parseJsonSafe(x.content_json, {});
         const txt = c.message || c.title || c.type || "—";
+        const st = String(x.push_status || "sent").toLowerCase();
         return `<tr>
-          <td class="ps-3">${esc((x.receiver_role || "") + (x.receiver_username ? " / " + x.receiver_username : ""))}</td>
-          <td class="small text-muted">${esc(x.created_at || "—")}</td>
-          <td class="small">${esc(String(txt).slice(0, 80))}</td>
-          <td class="small pe-3">${esc(x.push_status || "sent")}</td>
+          <td>
+            <div class="pf-cell-main">${esc(x.receiver_role || "—")}</div>
+            <div class="pf-cell-sub">${esc(x.receiver_username || "全体")}</div>
+          </td>
+          <td class="text-nowrap">${esc(pfTime(x.created_at))}</td>
+          <td><div class="pf-cell-main">${esc(pfClip(String(txt), 60))}</div></td>
+          <td>${pfTag(PUSH_STATUS_CN[st] || x.push_status || "已送达", st === "failed" ? "high" : "ok")}</td>
         </tr>`;
       })
       .join("");
@@ -774,18 +973,18 @@
       const hint = detail.location_hint || "—";
       const beh = detail.abnormal_behavior || "—";
       const rid = detail.report_id ? `#${detail.report_id}` : "";
-      return `<div class="d-flex justify-content-between align-items-start gap-3 py-2 border-bottom border-light">
+      return `<div class="pf-inbox-line">
         <div>
-          <div class="fw-semibold text-dark">教师联动上报 ${rid}</div>
-          <div class="small text-muted">${esc(area)} · ${esc(hint)} · ${esc(beh)}</div>
+          <div class="pf-cell-main">教师联动上报 ${esc(rid)}</div>
+          <div class="pf-cell-sub">${esc(area)} · ${esc(hint)} · ${esc(pfClip(beh, 40))}</div>
         </div>
-        <div class="small text-muted text-nowrap">${esc(item.created_at || "")}</div>
+        <div class="pf-cell-sub text-nowrap">${esc(pfTime(item.created_at))}</div>
       </div>`;
     }
     const msg = detail.message || detail.title || item.action || "—";
-    return `<div class="d-flex justify-content-between align-items-start gap-3 py-2 border-bottom border-light">
-      <div class="small text-dark">${esc(String(msg).slice(0, 120))}</div>
-      <div class="small text-muted text-nowrap">${esc(item.created_at || "")}</div>
+    return `<div class="pf-inbox-line">
+      <div class="pf-cell-main">${esc(pfClip(String(msg), 90))}</div>
+      <div class="pf-cell-sub text-nowrap">${esc(pfTime(item.created_at))}</div>
     </div>`;
   }
 
@@ -793,12 +992,12 @@
     const box = document.getElementById("admin-inbox-list");
     if (!box) return;
     const data = await adminFetch("/api/notifications/inbox?limit=20");
-    const items = (data.data && data.data.items) || [];
+    const items = data.items || (data.data && data.data.items) || [];
     if (!items.length) {
-      box.innerHTML = '<div class="py-2 text-muted">暂无联动提醒</div>';
+      box.innerHTML = '<div class="pf-empty">暂无联动提醒</div>';
       return;
     }
-    box.innerHTML = items.map(inboxLineFor).join("") || '<div class="py-2 text-muted">暂无联动提醒</div>';
+    box.innerHTML = items.map(inboxLineFor).join("");
   }
 
   async function sendAdminManualPush() {
@@ -922,21 +1121,71 @@
     window.addEventListener("resize", () => _ruleTrendChart?.resize());
   }
 
+  const AUDIT_OBJ_CN = {
+    device: "设备",
+    user: "账号",
+    rule: "告警规则",
+    mute: "告警屏蔽",
+    class_teacher: "班主任归属",
+    leave_pass: "请假单",
+    calendar_exception: "校历例外",
+    alert: "告警",
+    event: "事件",
+    login: "登录",
+  };
+  const AUDIT_ACT_CN = {
+    create: "新增",
+    update: "修改",
+    delete: "删除",
+    command: "下发指令",
+    upsert: "保存",
+    close: "闭环",
+    push: "推送",
+    export: "导出",
+    login: "登录",
+    logout: "退出",
+  };
+
+  function auditActionCn(a) {
+    const raw = String(a || "").trim();
+    if (!raw) return "系统操作";
+    const [obj, act] = raw.split(".");
+    const o = AUDIT_OBJ_CN[obj] || null;
+    const v = AUDIT_ACT_CN[String(act || "").toLowerCase()] || null;
+    if (o && v) return `${o} · ${v}`;
+    if (o) return `${o} · 操作`;
+    return v || "系统操作";
+  }
+
+  function auditDetailCn(x) {
+    const d = String(x.detail || "").trim();
+    if (!d || d === "{}") return x.target ? pfClip(x.target, 28) : "无附加说明";
+    return pfClip(d, 40);
+  }
+
   async function loadAuditOps() {
     try {
       const data = await adminFetch("/api/admin/audit-logs?page=1&page_size=50");
       const tb = document.getElementById("audit-ops-body");
       if (!tb) return;
-      tb.innerHTML = (data.items || [])
+      const items = data.items || [];
+      pfSetCount("audit-ops-count", items.length, "条");
+      const today = new Date().toISOString().slice(0, 10);
+      fillAuditOpsStats(items, today);
+      if (!items.length) {
+        pfEmpty(tb, 6, "暂无操作留痕记录");
+        return;
+      }
+      tb.innerHTML = items
         .map(
           (x) => `
         <tr>
-          <td class="ps-3 small text-muted">${esc(x.created_at)}</td>
-          <td>${esc(x.username)}</td>
-          <td><code class="small">${esc(x.action)}</code></td>
-          <td class="small">${esc(x.target || "—")}</td>
-          <td class="small text-truncate" style="max-width:220px">${esc(x.detail || "—")}</td>
-          <td class="pe-3 small">${esc(x.ip || "—")}</td>
+          <td class="pf-cell-sub">${esc(pfTime(x.created_at))}</td>
+          <td class="pf-cell-main">${esc(x.username || "系统")}</td>
+          <td><span title="${esc(x.action || "")}">${esc(auditActionCn(x.action))}</span></td>
+          <td class="pf-cell-sub">${esc(pfClip(x.target || "—", 24))}</td>
+          <td class="pf-cell-sub">${esc(auditDetailCn(x))}</td>
+          <td class="text-end pf-cell-sub">${esc(x.ip || "—")}</td>
         </tr>`
         )
         .join("");
@@ -945,19 +1194,45 @@
     }
   }
 
+  function fillAuditOpsStats(items, today) {
+    const users = new Set(items.map((x) => x.username).filter(Boolean));
+    window.PF.fillStats(
+      { ops: items.length, today: items.filter((x) => String(x.created_at || "").startsWith(today)).length, users: users.size },
+      [
+        ["ops", "audit-stat-ops", "条"],
+        ["today", "audit-stat-today", "条"],
+        ["users", "audit-stat-users", "人"],
+      ]
+    );
+  }
+
   async function loadAuditLogin() {
     try {
       const data = await adminFetch("/api/admin/login-logs?page=1&page_size=50");
       const tb = document.getElementById("audit-login-body");
       if (!tb) return;
-      tb.innerHTML = (data.items || [])
+      const items = data.items || [];
+      pfSetCount("audit-login-count", items.length, "条");
+      const ok = items.filter((x) => x.success).length;
+      window.PF.fillStats(
+        { ok: ok, fail: items.length - ok },
+        [
+          ["ok", "audit-stat-ok", "次"],
+          ["fail", "audit-stat-fail", "次"],
+        ]
+      );
+      if (!items.length) {
+        pfEmpty(tb, 4, "暂无登录记录");
+        return;
+      }
+      tb.innerHTML = items
         .map(
           (x) => `
-        <tr>
-          <td class="ps-3 small text-muted">${esc(x.created_at)}</td>
-          <td>${esc(x.username)}</td>
-          <td>${x.success ? '<span class="text-success">成功</span>' : '<span class="text-danger">失败</span>'}</td>
-          <td class="pe-3 small">${esc(x.ip || "—")}</td>
+        <tr class="${x.success ? "" : "pf-row--high"}">
+          <td class="pf-cell-sub">${esc(pfTime(x.created_at))}</td>
+          <td class="pf-cell-main">${esc(x.username || "未知账号")}</td>
+          <td>${x.success ? pfTag("登录成功", "ok") : pfTag("登录失败", "high")}</td>
+          <td class="text-end pf-cell-sub">${esc(x.ip || "—")}</td>
         </tr>`
         )
         .join("");
@@ -968,6 +1243,7 @@
 
   function initAudit() {
     loadAuditOps();
+    loadAuditLogin();
     document.getElementById("audit-refresh-ops")?.addEventListener("click", loadAuditOps);
     document.getElementById("audit-refresh-login")?.addEventListener("click", loadAuditLogin);
     document.querySelectorAll("[data-audit-tab]").forEach((btn) => {

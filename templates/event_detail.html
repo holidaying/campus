@@ -19,29 +19,44 @@
 </style>
 {% endblock %}
 {% block content %}
-<div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
-  <a href="{{ url_for('events_page') }}" class="btn btn-sm btn-outline-secondary rounded-pill">← 返回事件列表</a>
-  <button type="button" class="btn btn-sm btn-outline-primary rounded-pill" onclick="window.print()">打印 / 另存为 PDF</button>
+<div class="pf-page-head mb-3">
+  <div>
+    <p class="pf-crumb">预警处置 › 告警管理 › 事件详情</p>
+    <h1 class="mb-1">告警详情 #{{ event_id }}</h1>
+    <p>单条事件的完整上下文、判定依据与处置留痕</p>
+  </div>
+  <div class="pf-page-actions">
+    <a href="{{ url_for('events_page') }}" class="pf-btn">← 返回事件列表</a>
+    <button type="button" class="pf-btn pf-btn--primary" onclick="window.print()">打印 / 导出文档</button>
+  </div>
 </div>
 <div id="event-detail-root" data-event-id="{{ event_id }}">
   <div id="event-detail-loading" class="text-center text-muted py-5">加载中…</div>
   <div id="event-detail-error" class="alert alert-danger d-none"></div>
   <div id="event-detail-body" class="d-none">
+    {# ===== 总：关键信息先行，再看详述与处置留痕 ===== #}
+    <div class="pf-panel mb-3">
+      <div class="pf-panel-head">
+        <span class="pf-panel-title">关键信息</span>
+        <span class="pf-panel-note">事件 #<span id="evd-id"></span></span>
+      </div>
+      <div class="pf-panel-body">
+        <div class="row g-2 small">
+          <div class="col-6 col-md-4 col-xl-2"><span class="text-muted">时间</span> <span id="evd-time" class="fw-medium"></span></div>
+          <div class="col-6 col-md-4 col-xl-2"><span class="text-muted">地点</span> <span id="evd-loc" class="fw-medium"></span></div>
+          <div class="col-6 col-md-4 col-xl-2"><span class="text-muted">类型</span> <span id="evd-type"></span></div>
+          <div class="col-6 col-md-4 col-xl-2"><span class="text-muted">风险</span> <span id="evd-risk"></span></div>
+          <div class="col-6 col-md-4 col-xl-2"><span class="text-muted">状态</span> <span id="evd-status"></span></div>
+          <div class="col-6 col-md-4 col-xl-2"><span class="text-muted">人数</span> <span id="evd-people"></span></div>
+        </div>
+      </div>
+    </div>
+
     <div class="row g-3 mb-4 evd-top-row">
       <div class="col-12 col-lg-8">
         <div class="card card-soft border-0 shadow-sm evd-main-card">
           <div class="card-body p-4">
-            <h1 class="h5 fw-bold text-events-title mb-3">事件 <span id="evd-id"></span></h1>
-            <div class="row g-2 small">
-              <div class="col-md-6"><span class="text-muted">时间</span> <span id="evd-time" class="fw-medium"></span></div>
-              <div class="col-md-6"><span class="text-muted">地点</span> <span id="evd-loc" class="fw-medium"></span></div>
-              <div class="col-md-6"><span class="text-muted">类型</span> <span id="evd-type"></span></div>
-              <div class="col-md-6"><span class="text-muted">风险</span> <span id="evd-risk"></span></div>
-              <div class="col-md-6"><span class="text-muted">状态</span> <span id="evd-status"></span></div>
-              <div class="col-md-6"><span class="text-muted">人数</span> <span id="evd-people"></span></div>
-            </div>
-            <hr class="my-4">
-            <h2 class="h6 text-primary">AI 告警解释</h2>
+            <h2 class="h6 text-primary">智能研判解释</h2>
             <p class="small text-body mb-3" id="evd-reason"></p>
             <h2 class="h6 text-primary">处置建议</h2>
             <p class="small text-muted mb-0" id="evd-suggest"></p>
@@ -80,7 +95,7 @@
         </div>
       </div>
     </div>
-    <h2 class="h6 fw-bold text-stat-title mb-3">关联监控画面</h2>
+    <h2 class="pf-sec-title">关联监控画面</h2>
     <p class="text-muted small mb-2">以下为平台已配置的取流地址（可与事发地点人工对照）。</p>
     <div id="evd-cams" class="row g-3"></div>
   </div>

@@ -1,14 +1,18 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="stat-page-root">
-  <div class="stat-page-head mb-3 mb-md-4">
-    <h1 class="h4 fw-bold text-stat-title mb-1">统计分析</h1>
-    <p class="text-muted small mb-0">事件分布、风险热区与趋势复盘；支持时间/区域/类型钻取与硬件数据视图</p>
+  <div class="stat-page-head pf-page-head mb-3 mb-md-4">
+    <div>
+      <h1>统计分析</h1>
+      <p class="text-muted small mb-0">事件分布、风险热区与趋势复盘；支持时间/区域/类型钻取与硬件数据视图</p>
+    </div>
   </div>
+
+  <div id="stat-pc-summary" class="pf-stat-strip mb-3" aria-label="事件统计概览"></div>
 
   <div id="stat-drill-toolbar" class="card card-soft border-0 shadow-sm mb-3 mb-md-4">
     <div class="card-body py-3 px-3 px-md-4">
-      <p class="small fw-semibold text-stat-title mb-2">多维钻取（影响上方三图与摘要卡片）</p>
+      <p class="small fw-semibold text-stat-title mb-2">多维钻取（影响下方图表）</p>
       <div class="row g-2 align-items-end">
         <div class="col-12 col-sm-6 col-md-2">
           <label class="form-label small text-muted mb-1">时间范围</label>
@@ -48,8 +52,8 @@
       <div class="d-flex flex-column flex-md-row justify-content-between align-items-stretch align-items-md-center gap-3">
         <p class="text-muted small mb-0 stat-toolbar-desc">演示数据与硬件上报走同一入库链路。</p>
         <div class="d-grid gap-2 d-md-flex flex-md-shrink-0 stat-toolbar-btns">
-          <button type="button" class="btn btn-sm btn-outline-primary rounded-3 app-touch-btn" onclick="seedDemo(false)">追加演示数据</button>
-          <button type="button" class="btn btn-sm btn-outline-danger rounded-3 app-touch-btn" onclick="if(confirm('将清空事件与硬件上报表，确定？')) seedDemo(true)">清空并注入</button>
+          <button type="button" class="pf-btn pf-btn--primary" onclick="seedDemo(false)">追加演示数据</button>
+          <button type="button" class="pf-btn pf-btn--warn" onclick="if(confirm('将清空事件与硬件上报表，确定？')) seedDemo(true)">清空并注入</button>
         </div>
       </div>
     </div>
@@ -87,9 +91,9 @@
       <div class="card-header stat-chart-card-header border-0 d-flex flex-column flex-sm-row justify-content-between align-items-stretch align-items-sm-center gap-2 py-3 px-3 px-md-4">
         <span class="fw-semibold text-stat-title">事件趋势</span>
         <div class="d-grid gap-2 d-sm-inline-flex flex-sm-row stat-period-btns flex-wrap" role="group" aria-label="报表周期">
-          <button type="button" class="btn btn-sm btn-outline-primary rounded-3 app-touch-btn stat-period-btn stat-pc-period-btn" data-stat-period="day" onclick="loadReports('day')">日报</button>
-          <button type="button" class="btn btn-sm btn-outline-primary rounded-3 app-touch-btn stat-period-btn stat-pc-period-btn" data-stat-period="week" onclick="loadReports('week')">周报</button>
-          <button type="button" class="btn btn-sm btn-outline-primary rounded-3 app-touch-btn stat-period-btn stat-pc-period-btn" data-stat-period="month" onclick="loadReports('month')">月报</button>
+          <button type="button" class="pf-btn stat-period-btn" data-stat-period="day" onclick="loadReports('day')">日报</button>
+          <button type="button" class="pf-btn stat-period-btn" data-stat-period="week" onclick="loadReports('week')">周报</button>
+          <button type="button" class="pf-btn stat-period-btn" data-stat-period="month" onclick="loadReports('month')">月报</button>
         </div>
       </div>
       <div class="card-body stat-trend-body px-2 px-md-3 pb-3 pb-md-4">
@@ -98,9 +102,7 @@
     </div>
   </div>
 
-  <div id="stat-pc-summary" class="u-pc1024-block row g-3 g-md-4 mb-4 stat-pc-summary-row" aria-label="事件统计概览"></div>
-
-  <h2 class="h6 fw-bold text-stat-title mb-3 mt-4">对比分析</h2>
+  <h2 class="pf-sec-title">对比分析</h2>
   <div class="row g-3 mb-4">
     <div class="col-12 col-lg-6">
       <div class="card card-soft border-0 shadow-sm h-100">
@@ -120,7 +122,7 @@
     </div>
   </div>
 
-  <h2 class="h6 fw-bold text-stat-title mb-3">硬件数据可视化</h2>
+  <h2 class="pf-sec-title">硬件数据可视化</h2>
   <div id="stat-hardware-loading" class="text-muted small mb-2 d-none">加载传感器数据…</div>
   <div class="row g-3 mb-2" id="stat-people-cards"></div>
   <div class="row g-3 mb-4">

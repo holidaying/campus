@@ -1,5 +1,7 @@
 {% extends "base.html" %}
-{% block title %}{{ teacher_focus_label }} · 硬件监测详情{% endblock %}
+{% set focus_key = admin_focus_module | default(teacher_focus_module | default('')) %}
+{% set focus_name = admin_focus_label | default(teacher_focus_label | default('硬件监测')) %}
+{% block title %}{{ focus_name }} · 硬件监测{% endblock %}
 
 {% block head_extra %}
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -9,54 +11,116 @@
 {% endblock %}
 
 {% block content %}
-<div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
-  <a href="{{ url_for('hardware_dashboard') }}" class="btn btn-sm btn-outline-secondary rounded-pill">← 返回硬件监测主页</a>
-  <span class="small text-muted">当前模块：{{ teacher_focus_label }}</span>
+<div class="d-flex flex-wrap gap-2 align-items-center mb-2">
+  <a href="{{ url_for('hardware_dashboard') }}" class="pf-btn">
+    <svg class="i" aria-hidden="true"><use href="#ic-grid"></use></svg>返回全量看板
+  </a>
+  <a href="{{ url_for('hardware_teacher_hub_page') }}" class="pf-btn">模块目录</a>
+  <span class="pf-tag pf-tag--info">{{ focus_name }}</span>
 </div>
 
 {% include 'partials/hardware_dashboard.html' %}
+
+{# ——— 模块口径与相邻模块入口 ——— #}
+{% set focus_key = teacher_focus_module | default(admin_focus_module | default('')) %}
+{% set focus_rules = {
+  'temp_hum': ['温度 ≥ 37.5 ℃ 预警，≥ 39 ℃ 报警', '湿度 ≥ 80 % 预警，≥ 90 % 报警', '温度湿度双线：先看当前读数，再看变化速率'],
+  'smoke': ['浓度 ≥ 180 预警，≥ 300 报警', '达到报警档立即弹窗并留痕', '单线浓度曲线：关注短时陡增'],
+  'infrared': ['二值状态：有人 / 无人', '非作息时段持续有人计入异常活动', '状态阶梯图：切换时刻即事件'],
+  'crowd': ['人数 ≥ 18 预警，≥ 30 报警', '拥挤度与在场判定交叉验证', '热力色块：按时间显示人数分布'],
+  'heart': ['心率 60 – 100 次/分为正常区间', '心率或血氧越限即计入异常', '折线可切换今日 / 近 7 日 / 近 30 日'],
+} %}
+{% set module_links = [
+  ('temp_hum', '温湿度', 'hardware_teacher_module_page'),
+  ('smoke', '烟雾检测', 'hardware_teacher_module_page'),
+  ('infrared', '红外检测', 'hardware_teacher_module_page'),
+  ('crowd', '人员密度', 'hardware_teacher_module_page'),
+  ('heart', '心率血氧', 'hardware_teacher_module_page'),
+] %}
+{% set meta = focus_rules.get(focus_key) %}
+{% if meta %}
+<div class="row g-3 mt-3">
+  <div class="col-12 col-lg-7">
+    <section class="pf-panel h-100">
+      <div class="pf-panel-head">
+        <h3 class="pf-panel-title">判定口径</h3>
+        <span class="pf-panel-note">{{ admin_focus_label | default('本模块') }}</span>
+      </div>
+      <div class="pf-panel-body">
+        <ol class="mb-0 small" style="padding-left:1.25rem">
+          {% for line in meta %}
+          <li class="mb-1">{{ line }}</li>
+          {% endfor %}
+        </ol>
+      </div>
+    </section>
+  </div>
+  <div class="col-12 col-lg-5">
+    <section class="pf-panel h-100">
+      <div class="pf-panel-head">
+        <h3 class="pf-panel-title">相邻模块</h3>
+        <span class="pf-panel-note">教师端仅开放环境与体征维度</span>
+      </div>
+      <div class="pf-panel-body d-flex flex-wrap gap-2">
+        <a class="pf-act pf-act--mute" href="{{ url_for('hardware_teacher_hub_page') }}">全部模块</a>
+        {% for l in module_links %}
+        {% if l[0] != focus_key %}
+        <a class="pf-act" href="{{ url_for(l[2], module_key=l[0]) }}">{{ l[1] }}</a>
+        {% endif %}
+        {% endfor %}
+      </div>
+    </section>
+  </div>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block scripts %}
 <script>
-  window.TEACHER_FOCUS_MODULE = "{{ teacher_focus_module }}";
+  window.TEACHER_FOCUS_MODULE = "{{ focus_key }}";
   document.addEventListener("DOMContentLoaded", () => {
-    const keepByModule = {
-      temp_hum: ["cardTempHum", "chartTempHum"],
-      smoke: ["cardSmoke", "chartSmoke"],
-      infrared: ["cardIr", "textIr"],
-      heart: ["cardHeart", "chartHeart", "chartSpo2"],
+    const KEEP = {
+      temp_hum: ["cardTempHum"],
+      smoke: ["cardSmoke"],
+      infrared: ["cardIr"],
+      crowd: ["cardCrowdLd2450", "cardCrowdHeat"],
+      camera: ["cardCamAi"],
+      voice: ["cardVoice"],
+      heart: ["cardHeart"],
     };
-    const keep = keepByModule[window.TEACHER_FOCUS_MODULE] || [];
+    const keep = KEEP[window.TEACHER_FOCUS_MODULE] || [];
     if (!keep.length) return;
 
-    const cols = document.querySelectorAll(".hw-cards-row > [class*='col-']");
-    if (!cols.length) return;
+    const hit = (node) => keep.some((id) => node.querySelector('#' + id) || node.id === id);
+    const groups = Array.from(document.querySelectorAll(".hw-group"));
+    if (!groups.length) return;
 
-    let keptCount = 0;
-    cols.forEach((col) => {
-      const ids = Array.from(col.querySelectorAll("[id]")).map((x) => x.id);
-      const hit = keep.some((id) => ids.includes(id));
-      if (!hit) col.classList.add("d-none");
-      else keptCount += 1;
+    let kept = 0;
+    groups.forEach((g) => {
+      if (g.hasAttribute("data-hw-nav") || !hit(g)) {
+        g.classList.add("d-none");
+        return;
+      }
+      kept += 1;
+      const cols = Array.from(g.children).filter((n) => n.matches && n.matches("[class*='col-']"));
+      const rows = Array.from(g.querySelectorAll(".hw-cards-row"));
+      const targets = cols.length ? cols : rows.reduce((a, r) => a.concat(Array.from(r.children)), []);
+      const shown = targets.filter(hit);
+      targets.forEach((c) => c.classList.toggle("d-none", !hit(c)));
+      const wide = shown.length === 1;
+      shown.forEach((c) => {
+        c.className = c.className
+          .replace(/\bcol-(sm|md|lg|xl|xxl)-\d+\b/g, "")
+          .replace(/\bcol-\d+\b/g, "")
+          .replace(/\s+/g, " ")
+          .trim();
+        c.classList.add("col-12");
+        if (!wide) c.classList.add("col-xl-6");
+      });
     });
 
-    if (keptCount === 0) {
-      cols.forEach((col) => col.classList.remove("d-none"));
-      return;
-    }
-
-    cols.forEach((col) => {
-      if (col.classList.contains("d-none")) return;
-      col.className = col.className
-        .replace(/\bcol-(sm|md|lg|xl|xxl)-\d+\b/g, "")
-        .replace(/\bcol-\d+\b/g, "")
-        .replace(/\s+/g, " ")
-        .trim();
-      col.classList.add("col-12");
-    });
+    if (kept === 0) groups.forEach((g) => g.classList.remove("d-none"));
   });
 </script>
 <script src="{{ url_for('static', filename='js/hardware-dashboard.js') }}"></script>
 {% endblock %}
-

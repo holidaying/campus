@@ -1,0 +1,235 @@
+{% extends "base.html" %}
+{% block title %}音频线·声学事件与文本信号{% endblock %}
+
+{% block content %}
+<!-- 页头：两条信号线一句话说清，细则交给统计条与面板注 -->
+<div class="pf-page-head">
+  <div>
+    <h1>音频线 · 声学事件与文本信号</h1>
+    <p>先看声学告警量与待复核工单量，再逐条复核区域与原始表述</p>
+  </div>
+  <div class="pf-panel-tools">
+    <button type="button" class="pf-btn" id="vcRefreshBtn">
+      <svg class="i"><use href="#ic-refresh"/></svg>刷新并重新联动
+    </button>
+    <span class="pf-panel-note" id="vcHint">待命</span>
+  </div>
+</div>
+
+<!-- 一、统计层：总量与两条线分布，先总览后明细 -->
+<div class="pf-stat-strip">
+  <div class="pf-stat pf-stat--lead">
+    <div class="pf-stat-k">音频信号总量</div>
+    <div class="pf-stat-v pf-num" id="vcStatTotal">0<span>条</span></div>
+    <div class="pf-stat-note">声学事件与文本信号合计</div>
+  </div>
+  <div class="pf-stat">
+    <div class="pf-stat-k">声学事件</div>
+    <div class="pf-stat-v pf-num" id="vcStatV1">0<span>条</span></div>
+    <div class="pf-stat-note">生成即时安全告警</div>
+  </div>
+  <div class="pf-stat pf-stat--high">
+    <div class="pf-stat-k">其中高风险</div>
+    <div class="pf-stat-v pf-num" id="vcStatHigh">0<span>条</span></div>
+    <div class="pf-stat-note">尖叫、摔打等即时危险</div>
+  </div>
+  <div class="pf-stat">
+    <div class="pf-stat-k">文本信号</div>
+    <div class="pf-stat-v pf-num" id="vcStatV2">0<span>条</span></div>
+    <div class="pf-stat-note">仅生成待复核工单</div>
+  </div>
+  <div class="pf-stat pf-stat--warn">
+    <div class="pf-stat-k">待复核工单</div>
+    <div class="pf-stat-v pf-num" id="vcStatPending">0<span>条</span></div>
+    <div class="pf-stat-note">尚未闭环的文本信号</div>
+  </div>
+  <div class="pf-stat pf-stat--ok">
+    <div class="pf-stat-k">已联动出单</div>
+    <div class="pf-stat-v pf-num" id="vcStatLinked">0<span>条</span></div>
+    <div class="pf-stat-note">已进入统一处置链路</div>
+  </div>
+</div>
+
+<!-- 二、声学事件：即时安全告警（原 8 列压缩为 6 列） -->
+<section class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">声学事件 · 即时安全告警 <span class="pf-count" id="vcV1Count">0 条</span></h2>
+    <div class="pf-panel-tools">
+      <span class="pf-panel-note">映射到既有事件类别并进入处置链路</span>
+      <span class="pf-panel-note" id="vcCount">—</span>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle admin-table">
+      <thead>
+        <tr>
+          <th>声学识别</th>
+          <th>区域与设备</th>
+          <th>发生时间</th>
+          <th>风险</th>
+          <th>状态</th>
+          <th class="text-end">操作</th>
+        </tr>
+      </thead>
+      <tbody id="v1Tbody"></tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 三、文本信号：待复核工单，措辞边界就近提示 -->
+<section class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">文本信号 · 建议心理老师关注 <span class="pf-count" id="vcV2Count">0 条</span></h2>
+    <span class="pf-panel-note">不出告警、不做结论性判断</span>
+  </div>
+  <div class="card-body pb-3">
+    <div class="pf-expand">
+      <div class="pf-expand-title"><span class="pf-tag pf-tag--warn">措辞边界</span></div>
+      <div class="small text-muted mb-0">
+        本页文本信号为待人工复核的原始记录，禁止在任何对外表述中改写为诊断结论；复核完成前不向学生本人或家长转述原文。
+      </div>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle admin-table">
+      <thead>
+        <tr>
+          <th>命中关键词</th>
+          <th>区域与设备</th>
+          <th>原始表述（仅复核人可见）</th>
+          <th>采集时间</th>
+          <th>工单状态</th>
+          <th class="text-end">操作</th>
+        </tr>
+      </thead>
+      <tbody id="v2Tbody"></tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  // 接口回传的声学标签是中文（尖叫/哭喊/争吵/摔打/长时间无响应），同时兼容英文标签与文本信号占位值
+  var TYPE_CN = {
+    "尖叫": "尖叫 / 呼救", "哭喊": "哭喊 / 抽泣", "争吵": "争吵 / 喧哗",
+    "摔打": "摔打 / 撞击", "长时间无响应": "长时间无响应",
+    "V1": "未标注声学事件", "V2": "文本信号",
+    scream: "尖叫 / 呼救", cry: "哭喊 / 抽泣", shout: "争吵 / 喧哗",
+    quarrel: "争吵 / 喧哗", impact: "摔打 / 撞击", silence: "长时间无响应",
+    no_response: "长时间无响应", abnormal: "异常声响"
+  };
+  // 声学事件 → 既有事件类别（与后端映射一致），页面只呈现中文
+  var CATEGORY_CN = {
+    "尖叫": "疑似欺凌行为", "哭喊": "疑似欺凌行为", "争吵": "疑似暴力冲突",
+    "摔打": "疑似暴力冲突", "长时间无响应": "疑似危险动作/闯入",
+    bullying: "疑似欺凌行为", violence: "疑似暴力冲突", abnormal: "疑似危险动作/闯入",
+    crowd: "疑似异常聚集", follow: "疑似尾随风险", voice: "异常语音告警",
+    "V2": "心理关怀信号"
+  };
+  var TICKET_CN = { open: "待复核", "复核中": "复核中", closed: "已闭环" };
+  var TICKET_TONE = { open: "warn", "复核中": "info", closed: "ok" };
+
+  function typeLabel(t) { return TYPE_CN[t] || PF.esc(t || "未标注声学事件"); }
+  function categoryLabel(t) { return CATEGORY_CN[t] || "安全告警"; }
+  // 设备编号为技术标识，缺失或占位值统一中文化
+  function deviceLabel(id) {
+    var s = String(id || "").trim();
+    if (!s || s === "mic-unknown") return "设备未标注";
+    return "拾音编号 " + s;
+  }
+
+  function actCell(ev) {
+    if (ev > 0) return '<a class="pf-act" href="/events/' + PF.esc(ev) + '">查看事件</a>';
+    return PF.tag("未出单", "mute");
+  }
+
+  function render(d) {
+    var items = d.items || [];
+    var v1 = items.filter(function (r) { return String(r.kind).toUpperCase().indexOf("V1") === 0; });
+    var v2 = items.filter(function (r) { return String(r.kind).toUpperCase().indexOf("V2") === 0; });
+    var high = v1.filter(function (r) { return String(r.risk_level).toLowerCase() === "high"; }).length;
+    var linked = items.filter(function (r) { return r.event_id > 0; }).length;
+    var counts = d.counts || {};
+    var v2Total = counts.V2 != null ? counts.V2 : v2.length;
+    var pending = d.pending_review != null ? d.pending_review
+      : v2.filter(function (r) { return String(r.status).toLowerCase() !== "closed"; }).length;
+
+    PF.fillStats(
+      { total: items.length, v1: counts.V1 != null ? counts.V1 : v1.length,
+        high: high, v2: v2Total, pending: pending, linked: linked },
+      [["total", "vcStatTotal", "条"], ["v1", "vcStatV1"], ["high", "vcStatHigh"],
+       ["v2", "vcStatV2"], ["pending", "vcStatPending"], ["linked", "vcStatLinked"]]
+    );
+    PF.setCount("vcV1Count", v1.length);
+    PF.setCount("vcV2Count", v2.length);
+
+    var t1 = document.getElementById("v1Tbody");
+    if (!v1.length) {
+      PF.empty(t1, 6, "暂无声学事件记录");
+    } else {
+      t1.innerHTML = v1.map(function (r) {
+        return '<tr class="' + PF.rowClass(r.risk_level) + '">' +
+          '<td><div class="pf-cell-main">' + typeLabel(r.event_type) + '</div>' +
+          '<div class="pf-cell-sub">映射类别：' + categoryLabel(r.event_type) +
+          ' · <span class="pf-id">#' + PF.esc(r.id) + '</span></div></td>' +
+          '<td><div class="pf-cell-main">' + PF.esc(r.zone || "未标注区域") + '</div>' +
+          '<div class="pf-cell-sub">' + deviceLabel(r.device_id) + '</div></td>' +
+          '<td><div class="pf-cell-main">' + PF.time(r.created_at) + '</div></td>' +
+          '<td>' + PF.risk(r) + '</td>' +
+          '<td>' + PF.tag(PF.statusTag(r.status), PF.statusTone(r.status)) + '</td>' +
+          '<td class="text-end"><div class="pf-act-group">' + actCell(r.event_id) + '</div></td>' +
+          '</tr>';
+      }).join("");
+    }
+
+    var t2 = document.getElementById("v2Tbody");
+    if (!v2.length) {
+      PF.empty(t2, 6, "暂无文本信号工单");
+    } else {
+      t2.innerHTML = v2.map(function (r) {
+        var kw = String(r.keywords || "").split(",").filter(function (k) { return k.trim(); });
+        var kwHtml = kw.length
+          ? kw.map(function (k) { return PF.tag(k.trim(), "warn"); }).join(" ")
+          : PF.tag("未列明关键词", "mute");
+        var quote = r.text_transcript ? PF.clip(r.text_transcript, 46) : "（无文本转写）";
+        var st = String(r.status || "open");
+        return '<tr>' +
+          '<td><div class="pf-cell-main">' + kwHtml + '</div>' +
+          '<div class="pf-cell-sub">心理关怀信号 · <span class="pf-id">#' + PF.esc(r.id) + '</span></div></td>' +
+          '<td><div class="pf-cell-main">' + PF.esc(r.zone || "未标注区域") + '</div>' +
+          '<div class="pf-cell-sub">' + deviceLabel(r.device_id) + '</div></td>' +
+          '<td><div class="pf-cell-main">' + PF.esc(quote) + '</div>' +
+          '<div class="pf-cell-sub">原文仅复核人可见</div></td>' +
+          '<td><div class="pf-cell-main">' + PF.time(r.created_at) + '</div></td>' +
+          '<td>' + PF.tag(TICKET_CN[st] || PF.statusTag(st), TICKET_TONE[st] || PF.statusTone(st)) + '</td>' +
+          '<td class="text-end"><div class="pf-act-group">' + actCell(r.event_id) + '</div></td>' +
+          '</tr>';
+      }).join("");
+    }
+
+    document.getElementById("vcCount").textContent =
+      "全量记录：声学事件 " + (counts.V1 || 0) + " 条 · 文本信号 " + (counts.V2 || 0) + " 条 · 待复核 " + pending + " 条";
+    var s = (d.scan && d.scan.voice) || {};
+    document.getElementById("vcHint").textContent =
+      "已更新 · 新告警 " + (s.v1_alerts || 0) + " · 新工单 " + (s.v2_tickets || 0) + " · 冷却抑制 " + (s.cooled || 0);
+  }
+
+  async function load() {
+    var hint = document.getElementById("vcHint");
+    hint.textContent = "扫描中…";
+    try {
+      const r = await fetch("/api/risk/voice?limit=150", { credentials: "same-origin", cache: "no-store" });
+      const d = await r.json();
+      if (!r.ok || d.ok === false) throw new Error(d.message || "请求失败");
+      render(d);
+    } catch (e) {
+      hint.textContent = "加载失败：" + e.message;
+    }
+  }
+  document.getElementById("vcRefreshBtn").addEventListener("click", load);
+  load();
+})();
+</script>
+{% endblock %}

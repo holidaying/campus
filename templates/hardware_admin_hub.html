@@ -2,121 +2,414 @@
 {% block title %}硬件监测 · 管理员主页{% endblock %}
 {% block head_extra %}
 <style>
-/* ========== 管理员硬件监测卡片：底部向上打光渐变光晕 ========== */
+/* ========== 管理员硬件监测入口卡：底部向上打光渐变光晕 ========== */
 body[data-role="admin"] .admin-hw-hub-card {
   position: relative !important;
   overflow: hidden !important;
-  border-radius: 14px !important;
-  background-color: #ffffff !important;
   isolation: isolate;
 }
 
-/* 卡片内文字层级，确保文字在光晕上方 */
-body[data-role="admin"] .admin-hw-hub-card .card-body {
-  position: relative !important;
-  z-index: 2 !important;
+.admin-hw-hub-card > * {
+  position: relative;
+  z-index: 2;
 }
 
-/* 光晕伪元素基础样式 */
 body[data-role="admin"] .admin-hw-hub-card::after {
   content: "" !important;
   position: absolute !important;
   left: 0 !important;
   bottom: 0 !important;
   width: 100% !important;
-  height: 28% !important; /* 光晕高度，和你示例的比例一致 */
+  height: 28% !important;
   pointer-events: none !important;
   z-index: 1 !important;
   display: none !important;
   border-radius: 0 0 14px 14px !important;
 }
 
-/* 仅异常状态显示光晕 */
 body[data-role="admin"] .admin-hw-hub-card.card-low-risk::after,
 body[data-role="admin"] .admin-hw-hub-card.card-medium-risk::after,
 body[data-role="admin"] .admin-hw-hub-card.card-high-risk::after {
   display: block !important;
 }
 
-/* 低危：黄色光晕（和示例的黄色效果一致） */
 body[data-role="admin"] .admin-hw-hub-card.card-low-risk::after {
   background: linear-gradient(to top, rgba(250, 173, 20, 0.75) 0%, rgba(250, 173, 20, 0) 100%) !important;
 }
 
-/* 中危：橙色光晕 */
 body[data-role="admin"] .admin-hw-hub-card.card-medium-risk::after {
   background: linear-gradient(to top, rgba(250, 140, 22, 0.75) 0%, rgba(250, 140, 22, 0) 100%) !important;
 }
 
-/* 高危：红色光晕（和示例的红色效果一致） */
 body[data-role="admin"] .admin-hw-hub-card.card-high-risk::after {
   background: linear-gradient(to top, rgba(255, 77, 79, 0.75) 0%, rgba(255, 77, 79, 0) 100%) !important;
 }
 </style>
 {% endblock %}
 {% block content %}
-<div class="card card-soft border-0 shadow-sm mb-3">
-  <div class="card-body p-4">
-    <h1 class="h4 fw-bold text-stat-title mb-2">硬件监测</h1>
-    <p class="text-muted small mb-0">请选择功能分类进入对应详情页；主页仅保留模块入口，减少信息堆叠。</p>
-    <p class="small mb-0 mt-2"><span class="text-muted">录屏专用：</span><a href="/demo/temp-hum-record">温湿度</a> · <a href="/static/record_smoke.html">烟雾</a></p>
+
+{# ——— 一、总览统计条 ——— #}
+<div class="pf-stat-strip">
+  <div class="pf-stat pf-stat--lead">
+    <span class="pf-stat-k">监测模块</span>
+    <span class="pf-stat-v"><b class="pf-num">7</b><span>类</span></span>
+  </div>
+  <div class="pf-stat pf-stat--ok">
+    <span class="pf-stat-k">已上报数据</span>
+    <span class="pf-stat-v"><b class="pf-num" id="hubStatOnline">—</b><span>项</span></span>
+  </div>
+  <div class="pf-stat">
+    <span class="pf-stat-k">异常模块</span>
+    <span class="pf-stat-v"><b class="pf-num" id="hubStatRisk">—</b><span>个</span></span>
+  </div>
+  <div class="pf-stat">
+    <span class="pf-stat-k">最新心率</span>
+    <span class="pf-stat-v"><b class="pf-num" id="hubStatHeart">—</b><span>次/分</span></span>
+  </div>
+  <div class="pf-stat">
+    <span class="pf-stat-k">上报状态</span>
+    <span class="pf-stat-v"><span id="hubStatFresh">等待上报</span></span>
   </div>
 </div>
 
-<div class="row g-3">
-  <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='temp_hum') }}"><div class="card card-soft border-0 shadow-sm h-100 admin-hw-hub-card" id="hubCardTempHum"><div class="card-body p-4"><h2 class="h6 fw-bold mb-1">温湿度</h2><p class="small text-muted mb-0">查看实时与趋势曲线</p></div></div></a></div>
-  <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='smoke') }}"><div class="card card-soft border-0 shadow-sm h-100 admin-hw-hub-card" id="hubCardSmoke"><div class="card-body p-4"><h2 class="h6 fw-bold mb-1">烟雾检测</h2><p class="small text-muted mb-0">查看浓度、预警与报警</p></div></div></a></div>
-  <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='infrared') }}"><div class="card card-soft border-0 shadow-sm h-100 admin-hw-hub-card" id="hubCardIr"><div class="card-body p-4"><h2 class="h6 fw-bold mb-1">红外检测</h2><p class="small text-muted mb-0">查看区域有人/无人状态</p></div></div></a></div>
-  <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='crowd') }}"><div class="card card-soft border-0 shadow-sm h-100 admin-hw-hub-card" id="hubCardCrowd"><div class="card-body p-4"><h2 class="h6 fw-bold mb-1">人员密度</h2><p class="small text-muted mb-0">查看雷达与热力趋势</p></div></div></a></div>
-  <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='camera') }}"><div class="card card-soft border-0 shadow-sm h-100 admin-hw-hub-card" id="hubCardCamera"><div class="card-body p-4"><h2 class="h6 fw-bold mb-1">摄像头</h2><p class="small text-muted mb-0">查看画面与状态信息</p></div></div></a></div>
-  <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='voice') }}"><div class="card card-soft border-0 shadow-sm h-100 admin-hw-hub-card" id="hubCardVoice"><div class="card-body p-4"><h2 class="h6 fw-bold mb-1">语音识别</h2><p class="small text-muted mb-0">查看语音与异常声记录</p></div></div></a></div>
-  <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='wearable') }}"><div class="card card-soft border-0 shadow-sm h-100 admin-hw-hub-card" id="hubCardWearable"><div class="card-body p-4"><h2 class="h6 fw-bold mb-1">可穿戴移动终端</h2><p class="small text-muted mb-0">按学生列表查看心率、蓝牙定位、GPS定位</p></div></div></a></div>
-</div>
+{# ——— 二、模块入口：环境监测 ——— #}
+<section class="hw-group">
+  <div class="pf-sub-head">
+    <h3>环境监测</h3>
+    <span class="small text-muted">温度、湿度、烟雾与区域人员在位，先看读数再进模块看趋势</span>
+  </div>
+  <div class="row g-3">
+    <div class="col-12 col-md-6 col-xl-3">
+      <a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='temp_hum') }}">
+        <div class="pf-panel h-100 admin-hw-hub-card" id="hubCardTempHum">
+          <div class="pf-panel-head">
+            <div class="pf-panel-title"><svg class="i" aria-hidden="true"><use href="#ic-temp"></use></svg>温湿度</div>
+            <span class="pf-tag pf-tag--mute" id="hubTagTempHum">等待上报</span>
+          </div>
+          <div class="pf-panel-body">
+            <p class="pf-panel-note mb-0">实时读数与变化趋势曲线</p>
+          </div>
+        </div>
+      </a>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+      <a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='smoke') }}">
+        <div class="pf-panel h-100 admin-hw-hub-card" id="hubCardSmoke">
+          <div class="pf-panel-head">
+            <div class="pf-panel-title"><svg class="i" aria-hidden="true"><use href="#ic-smoke"></use></svg>烟雾检测</div>
+            <span class="pf-tag pf-tag--mute" id="hubTagSmoke">等待上报</span>
+          </div>
+          <div class="pf-panel-body">
+            <p class="pf-panel-note mb-0">浓度读数与预警、报警分级</p>
+          </div>
+        </div>
+      </a>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+      <a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='infrared') }}">
+        <div class="pf-panel h-100 admin-hw-hub-card" id="hubCardIr">
+          <div class="pf-panel-head">
+            <div class="pf-panel-title"><svg class="i" aria-hidden="true"><use href="#ic-infrared"></use></svg>红外检测</div>
+            <span class="pf-tag pf-tag--mute" id="hubTagIr">等待上报</span>
+          </div>
+          <div class="pf-panel-body">
+            <p class="pf-panel-note mb-0">区域有人 / 无人状态判定</p>
+          </div>
+        </div>
+      </a>
+    </div>
+    <div class="col-12 col-md-6 col-xl-3">
+      <a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='crowd') }}">
+        <div class="pf-panel h-100 admin-hw-hub-card" id="hubCardCrowd">
+          <div class="pf-panel-head">
+            <div class="pf-panel-title"><svg class="i" aria-hidden="true"><use href="#ic-radar"></use></svg>人员密度</div>
+            <span class="pf-tag pf-tag--mute" id="hubTagCrowd">等待上报</span>
+          </div>
+          <div class="pf-panel-body">
+            <p class="pf-panel-note mb-0">雷达测距与人群热力趋势</p>
+          </div>
+        </div>
+      </a>
+    </div>
+  </div>
+</section>
+
+{# ——— 三、模块入口：感知与研判 ——— #}
+<section class="hw-group">
+  <div class="pf-sub-head">
+    <h3>感知与研判</h3>
+    <span class="small text-muted">画面识别、声音识别与学生体征终端的研判结果</span>
+  </div>
+  <div class="row g-3">
+    <div class="col-12 col-md-6 col-xl-4">
+      <a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='camera') }}">
+        <div class="pf-panel h-100 admin-hw-hub-card" id="hubCardCamera">
+          <div class="pf-panel-head">
+            <div class="pf-panel-title"><svg class="i" aria-hidden="true"><use href="#ic-camera"></use></svg>摄像头</div>
+            <span class="pf-tag pf-tag--mute" id="hubTagCamera">等待上报</span>
+          </div>
+          <div class="pf-panel-body">
+            <p class="pf-panel-note mb-0">画面预览与智能研判结论</p>
+          </div>
+        </div>
+      </a>
+    </div>
+    <div class="col-12 col-md-6 col-xl-4">
+      <a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='voice') }}">
+        <div class="pf-panel h-100 admin-hw-hub-card" id="hubCardVoice">
+          <div class="pf-panel-head">
+            <div class="pf-panel-title"><svg class="i" aria-hidden="true"><use href="#ic-mic"></use></svg>语音识别</div>
+            <span class="pf-tag pf-tag--mute" id="hubTagVoice">等待上报</span>
+          </div>
+          <div class="pf-panel-body">
+            <p class="pf-panel-note mb-0">转写文本与异常声音记录</p>
+          </div>
+        </div>
+      </a>
+    </div>
+    <div class="col-12 col-md-6 col-xl-4">
+      <a class="text-decoration-none" href="{{ url_for('hardware_admin_wearable_page') }}">
+        <div class="pf-panel h-100 admin-hw-hub-card" id="hubCardWearable">
+          <div class="pf-panel-head">
+            <div class="pf-panel-title"><svg class="i" aria-hidden="true"><use href="#ic-heart"></use></svg>可穿戴移动终端</div>
+            <span class="pf-tag pf-tag--mute" id="hubTagWearable">等待上报</span>
+          </div>
+          <div class="pf-panel-body">
+            <p class="pf-panel-note mb-0">按学生查看心率、血氧与定位轨迹</p>
+          </div>
+        </div>
+      </a>
+    </div>
+  </div>
+</section>
+
+{# ——— 四、模块状态明细 ——— #}
+<section class="pf-panel">
+  <div class="pf-panel-head">
+    <h3 class="pf-panel-title">模块状态明细<span class="pf-count" id="hubCount">7</span></h3>
+    <span class="pf-panel-note">按当前上报数据汇总各模块读数与判定</span>
+    <div class="pf-panel-tools">
+      <a href="{{ url_for('hardware_dashboard') }}" class="pf-btn">全量看板</a>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col">监测模块</th>
+          <th scope="col">当前读数</th>
+          <th scope="col">判定依据</th>
+          <th scope="col">状态</th>
+          <th scope="col" class="text-end text-nowrap">操作</th>
+        </tr>
+      </thead>
+      <tbody id="hubDetailBody">
+        <tr>
+          <td colspan="5" class="text-muted text-center py-4">正在汇总各模块状态</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<p class="small text-muted mt-3 mb-0">
+  录屏专用入口：<a href="/demo/temp-hum-record">温湿度演示</a> · <a href="/static/record_smoke.html">烟雾演示</a>
+</p>
+
 <script>
 (function () {
   const isAdmin = String((document.body && document.body.dataset && document.body.dataset.role) || "").toLowerCase() === "admin";
-  if (!isAdmin) return;
 
-  function setRisk(el, level) {
-    if (!el) return;
-    el.classList.remove("card-low-risk", "card-medium-risk", "card-high-risk");
-    if (level === "low") el.classList.add("card-low-risk");
-    if (level === "medium") el.classList.add("card-medium-risk");
-    if (level === "high") el.classList.add("card-high-risk");
+  function setRisk(node, level) {
+    if (!node) return;
+    node.classList.remove("card-low-risk", "card-medium-risk", "card-high-risk");
+    if (!isAdmin) return;
+    if (level === "low") node.classList.add("card-low-risk");
+    if (level === "medium") node.classList.add("card-medium-risk");
+    if (level === "high") node.classList.add("card-high-risk");
   }
 
-  function mapAndRender(cards) {
+  function setTag(id, text, tone) {
+    const n = document.getElementById(id);
+    if (!n) return;
+    n.textContent = text;
+    n.className = "pf-tag pf-tag--" + (tone || "mute");
+  }
+
+  function setText(id, v) {
+    const n = document.getElementById(id);
+    if (n) n.textContent = v;
+  }
+
+  function irText(v) {
+    if (v === true) return "有人";
+    if (v === false) return "无人";
+    if (v === null || v === undefined || v === "") return null;
+    const s = String(v).trim().toLowerCase();
+    if (["1", "true", "yes", "on", "occupied", "exists"].indexOf(s) >= 0) return "有人";
+    if (["0", "false", "no", "off", "empty", "left"].indexOf(s) >= 0) return "无人";
+    return null;
+  }
+
+  function render(cards) {
     const c = cards || {};
-    setRisk(document.getElementById("hubCardTempHum"), (c.temp_anomaly || c.humidity_anomaly) ? "low" : null);
-    if (c.smoke_alarm) setRisk(document.getElementById("hubCardSmoke"), c.smoke_level === "alarm" ? "high" : "medium");
-    else setRisk(document.getElementById("hubCardSmoke"), null);
-    setRisk(document.getElementById("hubCardIr"), !!c.ir_anomaly ? "low" : null);
+    const rows = [];
+    let online = 0;
+    let risks = 0;
 
-    const crowd = String(((c.crowd || {}).crowded) || "").toLowerCase();
-    const crowdLevel = (crowd && crowd !== "normal" && crowd !== "正常") ? "high" : null;
-    setRisk(document.getElementById("hubCardCrowd"), crowdLevel);
+    const has = (v) => v !== null && v !== undefined && v !== "";
 
-    setRisk(document.getElementById("hubCardCamera"), (c.camera_ai && c.camera_ai.abnormal) ? "high" : null);
-    setRisk(document.getElementById("hubCardVoice"), (c.voice && c.voice.abnormal_sound) ? "medium" : null);
+    /* 温湿度 */
+    if (has(c.temperature)) online += 1;
+    if (has(c.humidity)) online += 1;
+    const thAbn = !!(c.temp_anomaly || c.humidity_anomaly);
+    if (thAbn) risks += 1;
+    setRisk(document.getElementById("hubCardTempHum"), thAbn ? "low" : null);
+    setTag("hubTagTempHum", thAbn ? "存在异常" : has(c.temperature) ? "运行正常" : "等待上报", thAbn ? "warn" : has(c.temperature) ? "ok" : "mute");
+    rows.push([
+      "温湿度",
+      has(c.temperature) || has(c.humidity)
+        ? (("温度 " + (has(c.temperature) ? Number(c.temperature).toFixed(1) + " ℃" : "—")) + " · " + ("湿度 " + (has(c.humidity) ? Number(c.humidity).toFixed(0) + " %" : "—")))
+        : "—",
+      "温度 ≥ 37.5 ℃、湿度 ≥ 80 % 预警",
+      thAbn ? ["warn", "温度或湿度越限"] : [has(c.temperature) ? "ok" : "mute", has(c.temperature) ? "读数正常" : "暂无采样"],
+      "temp_hum",
+    ]);
 
-    const spo2 = c.spo2 != null ? Number(c.spo2) : null;
-    const wearableAbn = !!c.heart_anomaly || (spo2 != null && spo2 < 95);
-    setRisk(document.getElementById("hubCardWearable"), wearableAbn ? "medium" : null);
+    /* 烟雾 */
+    if (has(c.smoke_ppm)) online += 1;
+    const smokeAbn = !!c.smoke_alarm;
+    if (smokeAbn) risks += 1;
+    const smokeHigh = c.smoke_level === "alarm";
+    setRisk(document.getElementById("hubCardSmoke"), smokeAbn ? (smokeHigh ? "high" : "medium") : null);
+    setTag("hubTagSmoke", smokeAbn ? (smokeHigh ? "报警" : "预警") : has(c.smoke_ppm) ? "浓度正常" : "等待上报", smokeAbn ? "high" : has(c.smoke_ppm) ? "ok" : "mute");
+    rows.push([
+      "烟雾检测",
+      has(c.smoke_ppm) ? "浓度 " + Number(c.smoke_ppm).toFixed(0) : "—",
+      "分级阈值 180 预警 / 300 报警",
+      smokeAbn ? ["high", smokeHigh ? "已达报警阈值" : "进入预警区间"] : [has(c.smoke_ppm) ? "ok" : "mute", has(c.smoke_ppm) ? "浓度正常" : "暂无采样"],
+      "smoke",
+    ]);
+
+    /* 红外 */
+    const ir = irText(c.ir_present);
+    if (ir) online += 1;
+    const irAbn = !!c.ir_anomaly;
+    if (irAbn) risks += 1;
+    setRisk(document.getElementById("hubCardIr"), irAbn ? "low" : null);
+    setTag("hubTagIr", ir ? (irAbn ? "异常活动" : ir) : "等待上报", irAbn ? "warn" : ir ? "ok" : "mute");
+    rows.push([
+      "红外检测",
+      ir || "—",
+      "区域人员在位判定",
+      irAbn ? ["warn", "触发异常规则"] : [ir ? "ok" : "mute", ir ? "状态稳定" : "暂无采样"],
+      "infrared",
+    ]);
+
+    /* 人员密度 */
+    const crowdRaw = c.crowd && c.crowd.crowd ? String(c.crowd.crowd) : ((c.crowd || {}).crowded ? String((c.crowd || {}).crowded) : "");
+    const crowdPeople = (c.crowd || {}).people_count;
+    const crowdAbn = !!crowdRaw && crowdRaw !== "normal" && crowdRaw !== "正常";
+    if (crowdRaw) online += 1;
+    if (crowdAbn) risks += 1;
+    setRisk(document.getElementById("hubCardCrowd"), crowdAbn ? "high" : null);
+    setTag("hubTagCrowd", crowdAbn ? "密度偏高" : crowdRaw ? "密度正常" : "等待上报", crowdAbn ? "high" : crowdRaw ? "ok" : "mute");
+    rows.push([
+      "人员密度",
+      has(crowdPeople) ? Number(crowdPeople) + " 人" : crowdRaw || "—",
+      "人数阈值 18 预警 / 30 报警",
+      crowdAbn ? ["high", "密度超出正常档"] : [crowdRaw ? "ok" : "mute", crowdRaw ? "密度正常" : "暂无采样"],
+      "crowd",
+    ]);
+
+    /* 摄像头 */
+    const camAbn = !!(c.camera_ai && c.camera_ai.abnormal);
+    if (c.camera_ai && (c.camera_ai.status || c.camera_ai.text)) online += 1;
+    if (camAbn) risks += 1;
+    setRisk(document.getElementById("hubCardCamera"), camAbn ? "high" : null);
+    setTag("hubTagCamera", camAbn ? "研判异常" : c.camera_ai ? "画面正常" : "等待上报", camAbn ? "high" : c.camera_ai ? "ok" : "mute");
+    rows.push([
+      "摄像头",
+      (c.camera_ai && (c.camera_ai.text || c.camera_ai.status)) || "—",
+      "画面智能研判结论",
+      camAbn ? ["high", "识别到异常行为"] : [c.camera_ai ? "ok" : "mute", c.camera_ai ? "研判正常" : "暂无上报"],
+      "camera",
+    ]);
+
+    /* 语音 */
+    const voiceAbn = !!(c.voice && c.voice.abnormal_sound);
+    if (c.voice && (c.voice.text || c.voice.sound)) online += 1;
+    if (voiceAbn) risks += 1;
+    setRisk(document.getElementById("hubCardVoice"), voiceAbn ? "medium" : null);
+    setTag("hubTagVoice", voiceAbn ? "异常声音" : c.voice ? "声音正常" : "等待上报", voiceAbn ? "warn" : c.voice ? "ok" : "mute");
+    rows.push([
+      "语音识别",
+      (c.voice && (c.voice.text || c.voice.sound)) || "—",
+      "转写文本与声学判定",
+      voiceAbn ? ["warn", "检测到异常声音"] : [c.voice ? "ok" : "mute", c.voice ? "声音正常" : "暂无上报"],
+      "voice",
+    ]);
+
+    /* 可穿戴 */
+    const spo2 = has(c.spo2) ? Number(c.spo2) : null;
+    const wearAbn = !!c.heart_anomaly || (spo2 !== null && spo2 < 95);
+    if (has(c.heart_rate)) online += 1;
+    if (spo2 !== null) online += 1;
+    if (wearAbn) risks += 1;
+    setRisk(document.getElementById("hubCardWearable"), wearAbn ? "medium" : null);
+    setTag("hubTagWearable", wearAbn ? "体征偏离" : has(c.heart_rate) ? "体征平稳" : "等待上报", wearAbn ? "warn" : has(c.heart_rate) ? "ok" : "mute");
+    rows.push([
+      "可穿戴移动终端",
+      ("心率 " + (has(c.heart_rate) ? Number(c.heart_rate).toFixed(0) + " 次/分" : "—")) + " · " + ("血氧 " + (spo2 !== null ? spo2.toFixed(0) + " %" : "—")),
+      "心率 60 – 100 次/分为正常",
+      wearAbn ? ["warn", "体征超出参考区间"] : [has(c.heart_rate) ? "ok" : "mute", has(c.heart_rate) ? "体征平稳" : "暂无上报"],
+      "wearable",
+    ]);
+
+    setText("hubStatOnline", String(online));
+    setText("hubStatRisk", String(risks));
+    const riskWrap = document.getElementById("hubStatRisk");
+    if (riskWrap) {
+      const stat = riskWrap.closest(".pf-stat");
+      if (stat) {
+        stat.classList.remove("pf-stat--ok", "pf-stat--warn", "pf-stat--high");
+        stat.classList.add(risks ? "pf-stat--high" : "pf-stat--ok");
+      }
+    }
+    setText("hubStatHeart", has(c.heart_rate) ? Number(c.heart_rate).toFixed(0) : "—");
+    setText("hubStatFresh", online ? "已接入 " + online + " 项" : "等待上报");
+
+    const body = document.getElementById("hubDetailBody");
+    if (!body) return;
+    body.innerHTML = rows
+      .map((r) => {
+        const href = r[5] === "wearable" ? "{{ url_for('hardware_admin_wearable_page') }}" : "{{ url_for('hardware_admin_module_page', module_key='__K__') }}".replace("__K__", r[5]);
+        return (
+          "<tr" + (r[3][0] === "high" ? ' class="pf-row--high"' : "") + ">" +
+          '<td class="ps-3"><span class="pf-cell-main">' + r[0] + "</span></td>" +
+          "<td>" + r[1] + "</td>" +
+          '<td class="pf-cell-sub">' + r[2] + "</td>" +
+          '<td><span class="pf-tag pf-tag--' + r[3][0] + '">' + r[3][1] + "</span></td>" +
+          '<td class="text-end text-nowrap pe-3"><div class="pf-act-group"><a class="pf-act" href="' + href + '">查看</a></div></td>' +
+          "</tr>"
+        );
+      })
+      .join("");
   }
 
-  async function refreshHubRisk() {
+  async function refreshHub() {
     try {
       const resp = await fetch("/api/hardware/overview", { cache: "no-store", credentials: "same-origin" });
       if (!resp.ok) return;
       const data = await resp.json();
-      mapAndRender(data.cards || {});
+      render(data.cards || {});
     } catch (e) {
-      // 保持静默：接口失败时不改动现有卡片状态
+      /* 接口失败时保留占位，不打断页面 */
     }
   }
 
-  refreshHubRisk();
-  setInterval(refreshHubRisk, 30000);
+  refreshHub();
+  setInterval(refreshHub, 30000);
 })();
 </script>
 {% endblock %}

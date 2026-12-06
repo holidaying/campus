@@ -3,6 +3,18 @@ function gpsEsc(s) {
   return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
+function gpsNum(v) {
+  if (v == null || v === "") return "—";
+  return gpsEsc(v);
+}
+
+function gpsTime(v) {
+  if (!v) return "—";
+  if (window.PF) return PF.time(v);
+  const t = String(v).replace("T", " ").trim();
+  return t.length >= 16 ? t.slice(5, 16) : t;
+}
+
 function gpsSetText(id, value) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -12,7 +24,7 @@ function gpsSetText(id, value) {
 function gpsShowMsg(msg, level = "info") {
   const el = document.getElementById("gps-msg");
   if (!el) return;
-  el.className = `alert alert-${level} py-2`;
+  el.className = `alert alert-${level} py-2 mb-0`;
   el.textContent = msg;
   el.classList.remove("d-none");
 }
@@ -36,29 +48,42 @@ function gpsRenderLatest(item, fallbackDeviceId) {
   gpsSetText("gps-latest-longitude", item?.longitude);
   gpsSetText("gps-latest-altitude", item?.altitude);
   gpsSetText("gps-latest-speed", item?.speed);
-  gpsSetText("gps-latest-ts", item?.timestamp);
-  gpsSetText("gps-latest-ct", item?.create_time);
+  gpsSetText("gps-latest-ts", item ? gpsTime(item.timestamp) : null);
+  gpsSetText("gps-latest-ct", item ? gpsTime(item.create_time) : null);
 }
 
 function gpsRenderHistory(items) {
   const tbody = document.getElementById("gps-history-body");
   if (!tbody) return;
-  if (!items || !items.length) {
-    tbody.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-4">暂无历史记录</td></tr>';
+  const list = Array.isArray(items) ? items.slice().reverse() : [];
+  const total = list.length;
+
+  if (window.PF) PF.setCount("gps-history-count", total, "点");
+  const countEl = document.getElementById("gps-count");
+  if (countEl) countEl.textContent = String(total);
+
+  if (!total) {
+    if (window.PF) {
+      PF.empty(tbody, 6, "该设备暂无定位轨迹，可更换设备编号或等待终端上报");
+    } else {
+      tbody.innerHTML = '<tr><td colspan="6"><div class="pf-empty">暂无定位轨迹</div></td></tr>';
+    }
     return;
   }
-  tbody.innerHTML = items
+
+  tbody.innerHTML = list
     .map(
-      (it) => `
+      (it, idx) => `
       <tr>
-        <td class="ps-3">${it.id ?? ""}</td>
-        <td>${gpsEsc(it.device_id || "")}</td>
-        <td>${it.latitude ?? ""}</td>
-        <td>${it.longitude ?? ""}</td>
-        <td>${it.altitude ?? ""}</td>
-        <td>${it.speed ?? ""}</td>
-        <td>${gpsEsc(it.timestamp || "")}</td>
-        <td class="pe-3">${gpsEsc(it.create_time || "")}</td>
+        <td><span class="pf-id">${idx + 1}</span></td>
+        <td>
+          <div class="pf-cell-main">北纬 <span class="pf-num">${gpsNum(it.latitude)}</span> 度</div>
+          <div class="pf-cell-sub">东经 <span class="pf-num">${gpsNum(it.longitude)}</span> 度</div>
+        </td>
+        <td><span class="pf-num">${gpsNum(it.altitude)}</span></td>
+        <td><span class="pf-num">${gpsNum(it.speed)}</span></td>
+        <td><span class="pf-cell-main">${gpsEsc(gpsTime(it.timestamp))}</span></td>
+        <td><span class="pf-cell-sub">${gpsEsc(gpsTime(it.create_time))}</span></td>
       </tr>`
     )
     .join("");
@@ -70,7 +95,7 @@ async function gpsQueryOnce() {
   const deviceId = (didEl?.value || "").trim();
   const limit = Math.max(1, Math.min(5000, parseInt(limitEl?.value || "100", 10) || 100));
   if (!deviceId) {
-    gpsShowMsg("请先输入 device_id", "warning");
+    gpsShowMsg("请先填写设备编号", "warning");
     return;
   }
   gpsHideMsg();
@@ -94,9 +119,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let timer = null;
   const setAutoText = () => {
-    autoBtn.textContent = timer ? "自动刷新：开（5s）" : "自动刷新：关";
-    autoBtn.classList.toggle("btn-outline-primary", !timer);
-    autoBtn.classList.toggle("btn-success", !!timer);
+    autoBtn.textContent = timer ? "自动刷新：已开启" : "自动刷新：关闭";
+    autoBtn.classList.toggle("pf-btn--primary", !!timer);
   };
 
   btn.addEventListener("click", () => {

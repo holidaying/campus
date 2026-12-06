@@ -94,6 +94,24 @@ from app.stats_viz import (
     get_event_detail,
     get_hour_people_profile,
 )
+from app.risk_monitor import (
+    list_absence_timers,
+    list_solitude_observations,
+    list_voice_events,
+    create_leave_pass,
+    delete_calendar_exception,
+    list_class_teachers,
+    list_leave_passes,
+    search_students,
+    set_class_teacher,
+    set_leave_pass_status,
+    teacher_class_scope,
+    upsert_calendar_exception,
+    record_gate_access,
+    record_solitude_observation,
+    record_voice_event,
+    run_lazy_scans,
+)
 
 
 cfg = Config()
@@ -143,6 +161,7 @@ def inject_user_context():
     return {
         "current_role": role,
         "current_role_label": ROLE_LABELS.get(role, role or "访客"),
+        "tdt_key": cfg.tdt_map_key,
     }
 
 
@@ -184,6 +203,46 @@ def admin_required_api(fn):
     return wrapper
 
 
+def roles_page_required(*roles):
+    """按角色白名单放行页面。
+
+    可见性即合规：三条监测线的明细（学生身份、独处名单、音频转写）不对学生本人开放，
+    不能只靠侧边栏隐藏链接，必须服务端鉴权。
+    """
+    allow = set(roles)
+
+    def decorator(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            if not session.get("user"):
+                return redirect(url_for("login"))
+            if session["user"].get("role") not in allow:
+                return redirect(url_for("home"))
+            return fn(*args, **kwargs)
+
+        return wrapper
+
+    return decorator
+
+
+def roles_api_required(*roles):
+    """按角色白名单放行 JSON 接口（未登录 401，越权 403）。"""
+    allow = set(roles)
+
+    def decorator(fn):
+        @wraps(fn)
+        def wrapper(*args, **kwargs):
+            if not session.get("user"):
+                return jsonify({"ok": False, "message": "未登录"}), 401
+            if session["user"].get("role") not in allow:
+                return jsonify({"ok": False, "message": "无权访问该监测数据"}), 403
+            return fn(*args, **kwargs)
+
+        return wrapper
+
+    return decorator
+
+
 def _client_ip():
     return (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip() or (request.remote_addr or "")
 
@@ -201,7 +260,7 @@ def login():
             session["user"] = user
             return redirect(url_for("home"))
         login_log(cfg.database_path, uname or "?", False, ip=ip, ua=ua)
-        return render_template("login.html", error="账号或密码错误")
+        return render_template("login.html", error="账号或密码错误", prefilled=uname)
     return render_template("login.html")
 
 
@@ -1154,8 +1213,34 @@ def api_voice_history():
         limit = int(request.args.get("limit", "50"))
     except ValueError:
         limit = 50
-    items = list_voice_history_from_reports(cfg.database_path, limit=limit)
-    return jsonify({"ok": True, "items": items})
+    device_id = (request.args.get("device_id") or "").strip()
+    buckets = list_voice_history_from_reports(
+        cfg.database_path,
+        normal_limit=limit,
+        abnormal_limit=limit,
+        device_id=device_id,
+    )
+    normal = list(buckets.get("normal") or [])
+    abnormal = list(buckets.get("abnormal") or [])
+    # 合并独立语音事件表，便于前端按 普通/异常 两栏展示完整记录
+    try:
+        events = list_voice_events(cfg.database_path, limit=limit)
+        for row in events.get("items") or []:
+            if device_id and str(row.get("device_id") or "") != device_id:
+                continue
+            is_abnormal = str(row.get("risk_level") or "").lower() in ("high", "medium")
+            item = {
+                "report_id": int(row.get("id") or 0),
+                "created_at": row.get("created_at") or "",
+                "text": row.get("text_transcript") or "",
+                "abnormal_sound": is_abnormal,
+                "device_id": row.get("device_id") or "—",
+                "location": row.get("zone") or "—",
+            }
+            (abnormal if is_abnormal else normal).append(item)
+    except Exception:
+        pass
+    return jsonify({"ok": True, "data": {"normal": normal, "abnormal": abnormal}})
 
 
 @app.post("/api/voice/history/clear")
@@ -1467,7 +1552,7 @@ def api_admin_student_ai_config_post():
         )
     conn.commit()
     conn.close()
-    return jsonify({"ok": True})
+    return jsonify({"ok": True, "applied": list(config.keys())})
 
 
 @app.post("/api/admin/student-ai/scan")
@@ -1558,21 +1643,105 @@ def api_admin_top5_risk():
     return jsonify({"ok": True, "areas": stats.get("top_areas") or []})
 
 
+# —— 事件枚举的中文口径（供管理员告警列表与统计使用）——
+EVENT_TYPE_CN = {
+    "violence": "疑似暴力冲突",
+    "bullying": "疑似欺凌行为",
+    "crowd": "疑似异常聚集",
+    "abnormal": "疑似危险动作/闯入",
+    "follow": "疑似尾随风险",
+    "normal": "未见明显异常",
+    "camera_abnormal": "摄像头画面异常",
+    "smoke": "烟雾浓度报警",
+    "voice": "声学异常识别",
+    "wearable": "可穿戴终端异常",
+    "temp_hum": "温湿度异常",
+    "infrared": "红外感应异常",
+    "heart": "心率异常",
+    "gate_absence": "闸机未归",
+    "solitude": "区域独处风险",
+}
+EVENT_SOURCE_CN = {
+    "violence": "AI 视频研判",
+    "bullying": "AI 视频研判",
+    "crowd": "AI 视频研判",
+    "abnormal": "AI 视频研判",
+    "follow": "AI 视频研判",
+    "camera_abnormal": "摄像头监测",
+    "smoke": "烟感终端",
+    "voice": "声学监测",
+    "wearable": "可穿戴终端",
+    "temp_hum": "温湿度终端",
+    "infrared": "红外感应",
+    "heart": "心率终端",
+    "gate_absence": "闸机比对",
+    "solitude": "区域行为分析",
+}
+RISK_LEVEL_CN = {"high": "高风险", "medium": "中风险", "low": "低风险", "normal": "常规"}
+
+
 @app.get("/api/admin/ai-alerts")
 @admin_required_api
 def api_admin_ai_alerts():
     pending_only = request.args.get("pending_only", "1") in ("1", "true", "yes")
+    risk_level = (request.args.get("risk_level") or "").strip().lower()
+    location = (request.args.get("location") or "").strip()
+    device = (request.args.get("device") or "").strip()
+    try:
+        limit = max(1, min(int(request.args.get("limit", 80)), 500))
+    except (TypeError, ValueError):
+        limit = 80
+
+    where = []
+    args = []
+    if pending_only:
+        where.append("status = 'open'")
+    if risk_level in ("high", "medium", "low"):
+        where.append("risk_level = ?")
+        args.append(risk_level)
+    if location:
+        where.append("location LIKE ?")
+        args.append(f"%{location}%")
+    if device:
+        where.append("(alarm_reason LIKE ? OR location LIKE ? OR event_type LIKE ?)")
+        args += [f"%{device}%", f"%{device}%", f"%{device}%"]
+    clause = ("WHERE " + " AND ".join(where)) if where else ""
+
     conn = get_connection(cfg.database_path)
     cur = conn.cursor()
-    if pending_only:
-        cur.execute(
-            "SELECT * FROM events WHERE status='open' ORDER BY priority_score DESC, created_at DESC LIMIT 80"
+    order = "priority_score DESC, created_at DESC" if pending_only else "id DESC"
+    cur.execute(f"SELECT * FROM events {clause} ORDER BY {order} LIMIT ?", args + [limit])
+    rows = []
+    for r in cur.fetchall():
+        item = dict(r)
+        etype = str(item.get("event_type") or "").strip()
+        rlevel = str(item.get("risk_level") or "").strip().lower()
+        item["event_type_label"] = EVENT_TYPE_CN.get(etype) or (etype or "待归类事件")
+        item["source_label"] = (
+            "传感联动上报" if item.get("report_id") else EVENT_SOURCE_CN.get(etype, "AI 视频研判")
         )
-    else:
-        cur.execute("SELECT * FROM events ORDER BY id DESC LIMIT 80")
-    rows = [dict(r) for r in cur.fetchall()]
+        item["risk_level_label"] = RISK_LEVEL_CN.get(rlevel, rlevel or "未定级")
+        item["status_label"] = "待处置" if item.get("status") == "open" else "已闭环"
+        rows.append(item)
+
+    # 统计口径始终基于全量事件，不受列表筛选与分页影响
+    cur.execute(
+        """
+        SELECT
+          SUM(CASE WHEN status='open' THEN 1 ELSE 0 END) AS pending,
+          SUM(CASE WHEN status='open' AND risk_level='high' THEN 1 ELSE 0 END) AS high_pending,
+          SUM(CASE WHEN status='open' AND report_id IS NOT NULL THEN 1 ELSE 0 END) AS to_push,
+          SUM(CASE WHEN date(created_at) = date('now') THEN 1 ELSE 0 END) AS today,
+          SUM(CASE WHEN status='closed' THEN 1 ELSE 0 END) AS closed,
+          COUNT(DISTINCT CASE WHEN status='open' AND location IS NOT NULL AND location <> ''
+                              THEN location END) AS areas,
+          COUNT(*) AS total
+        FROM events
+        """
+    )
+    stats = {k: int(v or 0) for k, v in dict(cur.fetchone()).items()}
     conn.close()
-    return jsonify({"ok": True, "items": rows})
+    return jsonify({"ok": True, "items": rows, "stats": stats})
 
 
 @app.post("/api/admin/ai-alerts/<int:alert_id>/action")
@@ -1602,6 +1771,274 @@ def api_notifications_inbox():
     rows = [dict(r) for r in cur.fetchall()]
     conn.close()
     return jsonify({"ok": True, "items": rows})
+
+
+# ————————————————————————— 三条监测线：闸机 / 视频 / 音频 —————————————————————————
+# P0 不引入定时任务：接入 API 写入原始流水后惰性扫描；页面与读接口被访问时同样扫描（函数内幂等）。
+
+def _monitor_ingest_authorized():
+    """硬件侧鉴权，与 BLE/GPS/语音上传一致：未配置 MONITOR_INGEST_API_KEY 时默认放行（便于本地联调）。"""
+    expected = (os.environ.get("MONITOR_INGEST_API_KEY") or "").strip()
+    if not expected:
+        return True
+    return (request.headers.get("X-API-KEY") or "").strip() == expected
+
+
+def _monitor_ingest_body():
+    body = request.get_json(silent=True)
+    if isinstance(body, dict):
+        return body
+    if request.form:
+        return request.form.to_dict()
+    return None
+
+
+def _int_arg(name: str, default: int):
+    try:
+        return int(request.args.get(name, default))
+    except (TypeError, ValueError):
+        return default
+
+
+@app.post("/api/gate/access")
+def api_gate_access():
+    """闸机通行流水接入：{student_id|card_no, direction: in|out, gate_no, auth_source, captured_at}"""
+    if not _monitor_ingest_authorized():
+        return jsonify({"ok": False, "message": "未授权：X-API-KEY 无效"}), 401
+    body = _monitor_ingest_body()
+    if not isinstance(body, dict):
+        return jsonify({"ok": False, "message": "请求体必须是 JSON 对象"}), 400
+    res = record_gate_access(cfg.database_path, body)
+    if not res.get("ok"):
+        return jsonify(res), 400
+    res["scan"] = run_lazy_scans(cfg.database_path, ai_service).get("gate")
+    return jsonify(res)
+
+
+@app.get("/api/gate/absence")
+@roles_api_required("admin", "teacher", "security")
+def api_gate_absence():
+    """G1/G2 计时与告警读取（访问即惰性扫描）。"""
+    data = list_absence_timers(cfg.database_path, limit=_int_arg("limit", 100))
+    data["scan"] = run_lazy_scans(cfg.database_path, ai_service)
+    return jsonify(data)
+
+
+@app.get("/gate/absence")
+@roles_page_required("admin", "teacher", "security")
+def gate_absence_page():
+    run_lazy_scans(cfg.database_path, ai_service)
+    return render_template("gate_absence.html")
+
+
+# ————————————— P0.5 ③ 班主任请假录入：请假单 + 校历例外 —————————————
+# 可见性即合规：请假单含学生身份与事由，仅管理员/教师可访问；
+# 事由字段引导填写去向类信息，不得写病情诊断等敏感个人信息；
+# 教师按「班主任-班级归属」限定可见范围，未分配班级即无任何可见数据（默认拒绝）。
+
+def _current_user():
+    """取当前登录用户（角色装饰器已保证已登录）。"""
+    u = session.get("user") or {}
+    return u, str(u.get("username") or ""), str(u.get("role") or "")
+
+
+def _leave_scope():
+    """当前用户的请假数据可见范围：管理员 None（全校），教师为负责班级列表（未分配为空）。"""
+    _, username, role = _current_user()
+    return teacher_class_scope(cfg.database_path, username, role)
+
+
+@app.get("/leave/passes")
+@roles_page_required("admin", "teacher")
+def leave_passes_page():
+    """请假录入页：录入请假单与校历例外日，保存后立即影响 G1 豁免与 G2 判定。"""
+    run_lazy_scans(cfg.database_path, ai_service)
+    _, _, role = _current_user()
+    return render_template("leave_passes.html", is_admin=(role == "admin"))
+
+
+@app.get("/api/leave/classes")
+@roles_api_required("admin")
+def api_leave_classes():
+    """班主任-班级归属维护视图：全校班级、学生数与当前班主任（仅管理员可见）。"""
+    return jsonify(list_class_teachers(cfg.database_path))
+
+
+@app.post("/api/leave/classes")
+@roles_api_required("admin")
+def api_leave_classes_upsert():
+    """分配/改派班主任：{class_name, teacher_username}，teacher_username 传空串即解除归属。"""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"ok": False, "message": "请求体必须是 JSON 对象"}), 400
+    user, username, _ = _current_user()
+    res = set_class_teacher(cfg.database_path, body, operator=username)
+    if not res.get("ok"):
+        return jsonify(res), 400
+    audit_log(cfg.database_path, user, "class_teacher.upsert", f"class:{res.get('class_name')}",
+              f"teacher={res.get('teacher_username') or '(已解除)'}", ip=request.remote_addr or "")
+    return jsonify(res)
+
+
+@app.get("/api/leave/passes")
+@roles_api_required("admin", "teacher")
+def api_leave_passes():
+    return jsonify(list_leave_passes(
+        cfg.database_path,
+        limit=_int_arg("limit", 100),
+        status=str(request.args.get("status") or ""),
+        keyword=str(request.args.get("q") or ""),
+        scope=_leave_scope(),
+    ))
+
+
+@app.post("/api/leave/passes")
+@roles_api_required("admin", "teacher")
+def api_leave_pass_create():
+    """录入请假/离校单：{student_id, start_at, end_at, reason}"""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"ok": False, "message": "请求体必须是 JSON 对象"}), 400
+    user, username, _ = _current_user()
+    res = create_leave_pass(cfg.database_path, body, operator=username, scope=_leave_scope())
+    if not res.get("ok"):
+        return jsonify(res), 400
+    audit_log(cfg.database_path, user, "leave_pass.create", f"leave_pass:{res.get('id')}",
+              f"student={res.get('student_no')}/{res.get('student_name')} {res.get('start_at')}~{res.get('end_at')}",
+              ip=request.remote_addr or "")
+    res["scan"] = run_lazy_scans(cfg.database_path, ai_service).get("gate")
+    return jsonify(res)
+
+
+@app.post("/api/leave/passes/<int:pass_id>/action")
+@roles_api_required("admin", "teacher")
+def api_leave_pass_action(pass_id: int):
+    """销假 returned / 撤销 cancelled：撤销后豁免失效，重跑扫描按实际时长重新分级。"""
+    body = request.get_json(silent=True) or {}
+    action = str(body.get("action") or request.args.get("action") or "").strip()
+    user, _, _ = _current_user()
+    res = set_leave_pass_status(cfg.database_path, pass_id, action, scope=_leave_scope())
+    if not res.get("ok"):
+        return jsonify(res), 400
+    audit_log(cfg.database_path, user, f"leave_pass.{action}", f"leave_pass:{pass_id}",
+              f"student_id={res.get('student_id')}", ip=request.remote_addr or "")
+    res["scan"] = run_lazy_scans(cfg.database_path, ai_service).get("gate")
+    return jsonify(res)
+
+
+@app.get("/api/leave/students")
+@roles_api_required("admin", "teacher")
+def api_leave_students():
+    """选人搜索：?q=学号/姓名/班级（教师仅返回所负责班级学生）"""
+    return jsonify(search_students(cfg.database_path, keyword=str(request.args.get("q") or ""),
+                                   limit=_int_arg("limit", 20), scope=_leave_scope()))
+
+
+@app.post("/api/leave/calendar")
+@roles_api_required("admin", "teacher")
+def api_leave_calendar_upsert():
+    """校历例外日：{calendar_date: YYYY-MM-DD, day_type: off|school, reason}"""
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"ok": False, "message": "请求体必须是 JSON 对象"}), 400
+    user, username, _ = _current_user()
+    res = upsert_calendar_exception(cfg.database_path, body, operator=username)
+    if not res.get("ok"):
+        return jsonify(res), 400
+    audit_log(cfg.database_path, user, "calendar_exception.upsert", f"date:{res.get('calendar_date')}",
+              f"day_type={res.get('day_type')}", ip=request.remote_addr or "")
+    res["scan"] = run_lazy_scans(cfg.database_path, ai_service).get("gate")
+    return jsonify(res)
+
+
+@app.delete("/api/leave/calendar")
+@roles_api_required("admin", "teacher")
+def api_leave_calendar_delete():
+    """删除校历例外日：?date=YYYY-MM-DD（删除后该日恢复按星期判断）"""
+    date_str = str(request.args.get("date") or "").strip()
+    user, username, _ = _current_user()
+    res = delete_calendar_exception(cfg.database_path, date_str)
+    if not res.get("ok"):
+        return jsonify(res), 400
+    audit_log(cfg.database_path, user, "calendar_exception.delete", f"date:{date_str}", f"operator={username}",
+              ip=request.remote_addr or "")
+    res["scan"] = run_lazy_scans(cfg.database_path, ai_service).get("gate")
+    return jsonify(res)
+
+
+@app.post("/api/video/observation")
+def api_video_observation():
+    """视频线区域级独处观测接入：{zone, zone_kind?, cam_label, duration_sec, confidence, observed_at}"""
+    if not _monitor_ingest_authorized():
+        return jsonify({"ok": False, "message": "未授权：X-API-KEY 无效"}), 401
+    body = _monitor_ingest_body()
+    if not isinstance(body, dict):
+        return jsonify({"ok": False, "message": "请求体必须是 JSON 对象"}), 400
+    res = record_solitude_observation(cfg.database_path, body)
+    if not res.get("ok"):
+        return jsonify(res), 400
+    res["scan"] = run_lazy_scans(cfg.database_path, ai_service).get("video")
+    return jsonify(res)
+
+
+@app.get("/api/risk/solitude")
+@roles_api_required("admin", "teacher")
+def api_risk_solitude():
+    data = list_solitude_observations(cfg.database_path, limit=_int_arg("limit", 200))
+    data["scan"] = run_lazy_scans(cfg.database_path, ai_service)
+    return jsonify(data)
+
+
+@app.get("/risk/solitude")
+@roles_page_required("admin", "teacher")
+def risk_solitude_page():
+    run_lazy_scans(cfg.database_path, ai_service)
+    return render_template("risk_solitude.html")
+
+
+@app.post("/api/voice/event")
+def api_voice_event():
+    """音频线接入：{kind: V1|V2, acoustic_type|text_transcript, zone, device_id}"""
+    if not _monitor_ingest_authorized():
+        return jsonify({"ok": False, "message": "未授权：X-API-KEY 无效"}), 401
+    body = _monitor_ingest_body()
+    if not isinstance(body, dict):
+        return jsonify({"ok": False, "message": "请求体必须是 JSON 对象"}), 400
+    res = record_voice_event(cfg.database_path, body)
+    if not res.get("ok"):
+        return jsonify(res), 400
+    res["scan"] = run_lazy_scans(cfg.database_path, ai_service).get("voice")
+    return jsonify(res)
+
+
+@app.get("/api/risk/voice")
+@roles_api_required("admin", "teacher")
+def api_risk_voice():
+    data = list_voice_events(cfg.database_path, limit=_int_arg("limit", 100))
+    data["scan"] = run_lazy_scans(cfg.database_path, ai_service)
+    return jsonify(data)
+
+
+@app.get("/risk/voice")
+@roles_page_required("admin", "teacher")
+def risk_voice_page():
+    run_lazy_scans(cfg.database_path, ai_service)
+    return render_template("risk_voice.html")
+
+
+@app.get("/api/risk/monitor/summary")
+@roles_api_required("admin", "teacher", "security")
+def api_risk_monitor_summary():
+    """三条线一页概览：分级计数与待复核数量，供工作台/巡屏引用。"""
+    scan = run_lazy_scans(cfg.database_path, ai_service)
+    absence = list_absence_timers(cfg.database_path, limit=300)["items"]
+    tiers = {}
+    for row in absence:
+        if row.get("paired"):
+            continue
+        t = str(row.get("tier") or "")
+        tiers[t] = tiers.get(t, 0) + 1
+    return jsonify({"ok": True, "scan": scan, "absence_tiers": tiers})
 
 
 # 必须绑定 0.0.0.0（全部网卡），端口 5000。

@@ -1,5 +1,10 @@
-{# 人员密度监测 / 历史回溯 共用面板：由父模板设置 hw_mode、hw_heading、hw_sub #}
+{# 硬件监测 / 历史回溯 共用面板：由父模板设置 hw_mode、hw_heading、hw_sub #}
 {% set r = current_role | default('') %}
+{% macro ico_tile(name) -%}
+<span class="hw-card-icon" style="width:2rem;height:2rem;border-radius:10px;display:grid;place-items:center;background:rgba(47,124,255,.1);color:#2f7cff"
+  ><svg class="i" style="width:1.05rem;height:1.05rem" aria-hidden="true"><use href="#{{ name }}"></use></svg
+></span>
+{%- endmacro %}
 <div
   class="hw-page {% if r == 'teacher' %}hw-teacher-theme teacher-home-theme{% elif r == 'security' %}hw-security-theme security-home-theme{% endif %}"
   id="hwPage"
@@ -14,15 +19,39 @@
   data-ble-zone-right="{{ ble_zone_right | default('CLASSROOM_2') | e }}"
   data-heart-poll-live-sec="1"
 >
-  <header class="hw-hero">
+  <!-- ① 总览：整体态势优先，异常一屏可见 -->
+  <div class="pf-stat-strip mb-3" aria-label="硬件监测总览">
+    <div class="pf-stat pf-stat--lead">
+      <p class="pf-stat-k">在线监测</p>
+      <p class="pf-stat-v"><b class="pf-num" id="hwStatOnline">—</b><span>项</span></p>
+    </div>
+    <div class="pf-stat pf-stat--ok">
+      <p class="pf-stat-k">上报状态</p>
+      <p class="pf-stat-v"><span id="hwStatFresh">等待上报</span></p>
+    </div>
+    <div class="pf-stat pf-stat--high">
+      <p class="pf-stat-k">异常触发</p>
+      <p class="pf-stat-v"><b class="pf-num" id="hwStatAnomaly">0</b><span>项</span></p>
+    </div>
+    <div class="pf-stat">
+      <p class="pf-stat-k">采集终端</p>
+      <p class="pf-stat-v"><span class="pf-id" id="hwStatDevice">—</span></p>
+    </div>
+    <div class="pf-stat">
+      <p class="pf-stat-k">最后上报</p>
+      <p class="pf-stat-v"><span class="pf-num" id="hwStatTime">—</span></p>
+    </div>
+  </div>
+
+  <!-- ② 采集控制台：刷新节奏与区间回溯（历史模式下由样式收起） -->
+  <section class="hw-hero">
     <div class="hw-hero-text">
-      <h2 class="hw-title mb-1">{{ hw_heading | default('硬件数据可视化') }}</h2>
-      <p class="hw-sub text-muted mb-0">{{ hw_sub | default('温湿度 · 烟雾 · 红外 · 心率 · 实时监测与历史回溯') }}</p>
+      <h3 class="pf-panel-title mb-1">{% if hw_mode == 'history' %}区间回溯{% else %}实时采集{% endif %}</h3>
+      <span class="pf-panel-note">最近更新 <span class="pf-num" id="hwUpdatedAt">—</span></span>
     </div>
     <div class="hw-toolbar flex-wrap gap-2 align-items-center">
-      <span class="hw-badge" id="hwUpdatedAt" aria-live="polite">—</span>
-      <label class="hw-label mb-0">
-        <span class="me-1">自动刷新</span>
+      <label class="small text-muted d-block">
+        自动刷新
         <select id="hwPollSec" class="form-select form-select-sm hw-select" aria-label="自动刷新间隔">
           <option value="0">关闭</option>
           <option value="3">3 秒</option>
@@ -31,443 +60,835 @@
           <option value="30">30 秒</option>
         </select>
       </label>
-      <button type="button" class="btn btn-sm hw-btn-primary" id="hwBtnRefresh" title="立即拉取最新数据">手动刷新</button>
+      <button type="button" class="pf-btn" id="hwBtnRefresh" title="立即拉取最新数据">
+        <svg class="i" aria-hidden="true"><use href="#ic-refresh"></use></svg>立即刷新
+      </button>
       <div class="hw-divider d-none d-md-block"></div>
-      <label class="hw-label mb-0">
-        <span class="me-1">开始</span>
+      <label class="small text-muted d-block">
+        开始
         <input type="datetime-local" id="hwRangeStart" class="form-control form-control-sm hw-input" />
       </label>
-      <label class="hw-label mb-0">
-        <span class="me-1">结束</span>
+      <label class="small text-muted d-block">
+        结束
         <input type="datetime-local" id="hwRangeEnd" class="form-control form-control-sm hw-input" />
       </label>
-      <button type="button" class="btn btn-sm btn-outline-secondary" id="hwBtnHistory">查询历史</button>
-      <button type="button" class="btn btn-sm btn-outline-info" id="hwBtnLive" title="恢复近24小时实时模式">恢复实时</button>
+      <button type="button" class="pf-btn pf-btn--primary" id="hwBtnHistory">查询区间</button>
+      <button type="button" class="pf-btn" id="hwBtnLive" title="恢复近 24 小时实时模式">恢复实时</button>
     </div>
-  </header>
+  </section>
 
-  <div class="hw-empty alert alert-info d-none" id="hwEmpty" role="status">
-    暂无数据。可使用 <code>POST /api/hardware/report</code> 统一上报（含传感器与硬件侧 AI 结果），或使用 <code>POST /api/telemetry</code> 上报基础 <code>extra</code> 字段。
+  <div class="pf-empty d-none mt-3" id="hwEmpty" role="status">
+    <p class="mb-0" id="hwEmptyText">暂无上报数据，请先让现场终端接入统一上报通道。</p>
   </div>
 
-  <section class="hw-section" aria-label="指标卡片">
-    <h3 class="hw-section-title">{% if hw_mode == 'history' %}区间数据{% else %}实时数据{% endif %}</h3>
-    {% if r == 'security' %}
-    <div class="row g-3 hw-cards-row">
-      <div class="col-12"><p class="small text-muted mb-0 hw-partner-hint">仅展示人员密度监测能力（HLK-LD2450），聚焦人群疏散与现场处置。</p></div>
+  {% if hw_mode != 'history' and r == 'teacher' %}
+  <p class="small text-muted mb-0 mt-2">教师端仅展示环境与学生体征数据，不含定位、人员密度、摄像头与语音记录。</p>
+  {% endif %}
 
-      <div class="col-12 col-lg-5">
-        <article class="hw-card hw-card--tall hw-card--ld2450" id="cardCrowdLd2450">
+  {% if r == 'security' %}
+  <!-- ③ 人员密度：安保视角唯一监测维度 -->
+  <section class="hw-group mt-4">
+    <div class="pf-sub-head">
+      <h3>人员密度</h3>
+      <p class="mb-0 small text-muted">毫米波雷达在场判定与人群拥挤度，聚焦疏散与现场处置。</p>
+    </div>
+    <div class="row g-3 hw-cards-row">
+      <div class="col-12 col-xl-8">
+        <article class="hw-card hw-card--tall hw-card--ld2450 monitor-card" id="cardCrowdLd2450">
           <div class="hw-card-head">
-            <span class="hw-card-icon" aria-hidden="true">📡</span>
+            {{ ico_tile('ic-radar') }}
             <div class="flex-grow-1 min-w-0">
-              <h4 class="hw-card-title">人员密度（HLK-LD2450）</h4>
-              <p class="hw-card-meta mb-0">海凌科 HLK-LD2450 毫米波雷达：原始上报与豆包 AI 安全分析（按 device_id 拉取最新一条）</p>
+              <h4 class="hw-card-title">毫米波人员密度</h4>
+              <p class="hw-card-meta mb-0">区域人数、存在判定与智能安全分析，按终端编号取最新一条。</p>
             </div>
           </div>
           <div class="mb-2">
-            <label for="hwLd2450DeviceId" class="form-label small text-muted mb-1">device_id</label>
+            <label for="hwLd2450DeviceId" class="form-label small text-muted mb-1">终端编号</label>
             <div class="d-flex flex-column flex-sm-row gap-2 align-items-stretch">
               <input
                 id="hwLd2450DeviceId"
                 type="text"
                 class="form-control form-control-sm hw-input flex-grow-1"
-                placeholder="与 POST /api/ld2450/upload 中一致"
+                placeholder="与现场密度雷达上报编号一致"
                 autocomplete="off"
               />
-              <button type="button" class="btn btn-sm hw-btn-primary text-nowrap" id="hwLd2450SaveBtn">保存并拉取</button>
+              <button type="button" class="pf-btn pf-btn--primary text-nowrap" id="hwLd2450SaveBtn">保存并拉取</button>
             </div>
           </div>
-          <div id="hwLd2450HintEmpty" class="text-muted small mb-2">请填写 device_id 后点击「保存并拉取」。</div>
-          <div id="hwLd2450EmptyData" class="alert alert-light border small py-2 mb-2 d-none" role="status">
-            暂无 HLK-LD2450 人员密度监测数据
-          </div>
+          <div id="hwLd2450HintEmpty" class="text-muted small mb-2">请填写终端编号后点击「保存并拉取」。</div>
+          <div id="hwLd2450EmptyData" class="text-muted small d-none mt-0 mb-2" role="status">暂无人员密度监测数据</div>
           <div id="hwLd2450Body" class="d-none">
             <div class="hw-ld2450-split">
               <div class="hw-ld2450-pane">
-                <p class="small fw-semibold mb-2 hw-ld2450-pane-title">原始监测数据</p>
-                <ul class="list-unstyled small mb-0 hw-ld2450-kv">
-                  <li class="d-flex justify-content-between gap-2"><span class="text-muted">区域人数</span><strong id="hwLd2450People">—</strong></li>
-                  <li class="d-flex justify-content-between gap-2"><span class="text-muted">存在状态</span><strong id="hwLd2450Presence">—</strong></li>
-                  <li class="d-flex justify-content-between gap-2"><span class="text-muted">距离</span><strong id="hwLd2450Distance">—</strong></li>
-                  <li class="d-flex justify-content-between gap-2"><span class="text-muted">密度 / 拥挤度</span><strong id="hwLd2450Density">—</strong></li>
-                  <li class="d-flex flex-column align-items-stretch gap-1 pt-1">
-                    <span class="text-muted">轨迹 / 运动</span>
-                    <span class="text-break" id="hwLd2450Trajectory">—</span>
-                    <div id="hwLd2450TrajVizWrap" class="hw-ld2450-traj-viz-wrap d-none w-100 mt-2" aria-label="轨迹相对位置示意">
-                      <div class="small text-muted mb-1 hw-ld2450-traj-viz-label">轨迹分布（卡片内相对位置，非真实比例尺）</div>
-                      <div class="hw-ld2450-traj-viz rounded-3 border position-relative overflow-hidden">
-                        <div class="hw-ld2450-traj-viz-inner position-relative w-100 h-100" id="hwLd2450TrajVizInner"></div>
-                      </div>
-                    </div>
-                  </li>
-                  <li class="d-flex justify-content-between gap-2 border-top mt-2 pt-2">
-                    <span class="text-muted">入库时间</span>
-                    <strong class="text-end small" id="hwLd2450CreateTime">—</strong>
-                  </li>
-                </ul>
-              </div>
-              <div class="hw-ld2450-pane">
-                <p class="small fw-semibold mb-2 hw-ld2450-pane-title">豆包 AI 安全分析</p>
-                <div id="hwLd2450AiEmpty" class="text-muted small mb-0">暂未生成豆包AI安全分析</div>
-                <div id="hwLd2450AiBody" class="d-none">
-                  <p class="small fw-medium mb-2 text-break" id="hwLd2450AiSummary">—</p>
-                  <div class="d-grid gap-2 hw-ld2450-ai-grid">
-                    <div class="p-2 rounded-3 border bg-white">
-                      <div class="text-muted" style="font-size: 0.7rem">拥挤度判断</div>
-                      <div class="small fw-semibold text-break" id="hwLd2450AiCrowd">—</div>
-                    </div>
-                    <div class="p-2 rounded-3 border bg-white">
-                      <div class="text-muted" style="font-size: 0.7rem">风险提示</div>
-                      <div class="small fw-semibold text-break" id="hwLd2450AiRisk">—</div>
-                    </div>
-                    <div class="p-2 rounded-3 border bg-white">
-                      <div class="text-muted" style="font-size: 0.7rem">置信度</div>
-                      <div class="small fw-semibold" id="hwLd2450AiConfidence">—</div>
+                <p class="small fw-semibold mb-2 hw-ld2450-pane-title">现场监测数据</p>
+                <dl class="row gx-3 gy-1 mb-0 small align-items-center">
+                  <dt class="col-5 text-muted fw-medium">区域人数</dt>
+                  <dd class="col-7 mb-0 fw-semibold"><span class="pf-num" id="hwLd2450People">—</span><em>人</em></dd>
+                  <dt class="col-5 text-muted fw-medium">存在状态</dt>
+                  <dd class="col-7 mb-0 fw-semibold" id="hwLd2450Presence">—</dd>
+                  <dt class="col-5 text-muted fw-medium">目标距离</dt>
+                  <dd class="col-7 mb-0 fw-semibold"><span class="pf-num" id="hwLd2450Distance">—</span></dd>
+                  <dt class="col-5 text-muted fw-medium">密度 / 拥挤</dt>
+                  <dd class="col-7 mb-0 fw-semibold" id="hwLd2450Density">—</dd>
+                  <dt class="col-5 text-muted fw-medium">入库时间</dt>
+                  <dd class="col-7 mb-0 fw-semibold"><span class="pf-num" id="hwLd2450CreateTime">—</span></dd>
+                </dl>
+                <div class="pt-2 mt-2 border-top">
+                  <span class="small text-muted fw-medium">轨迹 / 运动</span>
+                  <p class="small text-break mb-0 mt-1" id="hwLd2450Trajectory">—</p>
+                  <div id="hwLd2450TrajVizWrap" class="hw-ld2450-traj-viz-wrap d-none w-100 mt-2" aria-label="轨迹相对位置示意">
+                    <div class="small text-muted mb-1 hw-ld2450-traj-viz-label">轨迹分布（卡片内相对位置，非真实比例尺）</div>
+                    <div class="hw-ld2450-traj-viz rounded-3 border position-relative overflow-hidden">
+                      <div class="hw-ld2450-traj-viz-inner position-relative w-100 h-100" id="hwLd2450TrajVizInner"></div>
                     </div>
                   </div>
-                  <p class="small text-muted mb-0 mt-2"><span class="fw-semibold text-body">安全建议：</span><span id="hwLd2450AiAdvice" class="text-break">—</span></p>
+                </div>
+              </div>
+              <div class="hw-ld2450-pane">
+                <p class="small fw-semibold mb-2 hw-ld2450-pane-title">智能安全分析</p>
+                <div id="hwLd2450AiEmpty" class="text-muted small mb-0">暂未生成智能安全分析</div>
+                <div id="hwLd2450AiBody" class="d-none">
+                  <p class="small fw-medium mb-2 text-break" id="hwLd2450AiSummary">—</p>
+                  <dl class="row gx-3 gy-1 mb-0 small align-items-center">
+                    <dt class="col-5 text-muted fw-medium">拥挤度判断</dt>
+                    <dd class="col-7 mb-0 fw-semibold" id="hwLd2450AiCrowd">—</dd>
+                    <dt class="col-5 text-muted fw-medium">风险提示</dt>
+                    <dd class="col-7 mb-0 fw-semibold text-danger" id="hwLd2450AiRisk">—</dd>
+                    <dt class="col-5 text-muted fw-medium">研判置信度</dt>
+                    <dd class="col-7 mb-0 fw-semibold" id="hwLd2450AiConfidence">—</dd>
+                  </dl>
+                  <p class="small text-muted mb-0 mt-2">
+                    <span class="fw-semibold text-body">处置建议：</span><span id="hwLd2450AiAdvice" class="text-break">—</span>
+                  </p>
                 </div>
               </div>
             </div>
             <details class="mt-2 small user-select-none d-none d-md-block">
-              <summary class="text-muted">原始 JSON（节选）</summary>
+              <summary class="text-muted">原始报文（节选）</summary>
               <pre class="hw-ld2450-pre mb-0 mt-1" id="hwLd2450RawJson">—</pre>
             </details>
           </div>
         </article>
       </div>
-      <div class="col-12 col-lg-7">
-        <article class="hw-card hw-card--wide">
+      <div class="col-12 col-xl-4">
+        <article class="hw-card hw-card--wide monitor-card">
           <div class="hw-card-head">
-            <span class="hw-card-icon" aria-hidden="true">📊</span>
-            <div>
-              <h4 class="hw-card-title">人员密度热力与趋势回溯</h4>
-              <p class="hw-card-meta mb-0">保留原有时间范围查询、自动/手动刷新与实时恢复逻辑</p>
+            {{ ico_tile('ic-chart') }}
+            <div class="flex-grow-1 min-w-0">
+              <h4 class="hw-card-title">密度热力与趋势</h4>
+              <p class="hw-card-meta mb-0">按上方时间区间回溯拥挤度变化。</p>
             </div>
           </div>
           <div class="hw-chart hw-chart--heat" id="chartCrowdHeat" role="img" aria-label="人员密度热力图"></div>
         </article>
       </div>
-
+    </div>
+    <div class="row g-3 mt-1">
+      <div class="col-12 col-lg-7">
+        <section class="pf-panel h-100">
+          <div class="pf-panel-head">
+            <h3 class="pf-panel-title">判定口径</h3>
+            <span class="pf-panel-note">取自该终端最新一条雷达上报</span>
+          </div>
+          <div class="pf-panel-body">
+            <ol class="mb-0 small" style="padding-left: 1.25rem">
+              <li>区域人数 18 人预警、30 人报警，与告警规则保持一致。</li>
+              <li>存在状态由雷达目标判定，判为无人时不参与拥挤度评估。</li>
+              <li>拥挤度为终端上报的分值，数值越高现场越密集，目标距离单位为米。</li>
+            </ol>
+          </div>
+        </section>
+      </div>
+      <div class="col-12 col-lg-5">
+        <section class="pf-panel h-100">
+          <div class="pf-panel-head">
+            <h3 class="pf-panel-title">处置顺序</h3>
+            <span class="pf-panel-note">触发报警后的现场响应次序</span>
+          </div>
+          <div class="pf-panel-body">
+            <ol class="mb-0 small" style="padding-left: 1.25rem">
+              <li>先核对终端编号与安装区域，排除编号串用造成的误报。</li>
+              <li>再疏导分流，保持疏散通道与出口畅通。</li>
+              <li>处置后点击「立即刷新」回读人数变化，确认恢复正常。</li>
+            </ol>
+          </div>
+        </section>
+      </div>
     </div>
   </section>
-
-  <section class="hw-section row g-3" aria-label="设备状态">
-    <div class="col-12">
-      <h3 class="hw-section-title">设备状态（HLK-LD2450）</h3>
-      <article class="hw-card hw-card--wide">
-        <div class="row g-3">
-          <div class="col-12 col-md-4">
-            <div class="p-3 rounded-4 border bg-white h-100">
-              <p class="small fw-semibold mb-2">在线状态</p>
-              <p class="mb-0 text-muted small">仅展示人员密度雷达设备在线与最近上报时间。</p>
-            </div>
-          </div>
-          <div class="col-12 col-md-4">
-            <div class="p-3 rounded-4 border bg-white h-100">
-              <p class="small fw-semibold mb-2">连接情况</p>
-              <p class="mb-0 text-muted small">基于 device_id 拉取最新记录，判定连接可用性。</p>
-            </div>
-          </div>
-          <div class="col-12 col-md-4">
-            <div class="p-3 rounded-4 border bg-white h-100">
-              <p class="small fw-semibold mb-2">数据接收状态</p>
-              <p class="mb-0 text-muted small">仅保留 LD2450 人员密度数据接收链路展示。</p>
-            </div>
-          </div>
-        </div>
-      </article>
+  {% else %}
+  <!-- ③ 环境监测：空间是否安全 -->
+  <section class="hw-group mt-4">
+    <div class="pf-sub-head">
+      <h3>环境监测</h3>
+      <p class="mb-0 small text-muted">先看温湿度与烟感的当前读数，再看区间曲线判断趋势。</p>
     </div>
-  </section>
-    {% else %}
     <div class="row g-3 hw-cards-row">
-      {% if r == 'teacher' %}
-      <div class="col-12"><p class="small text-muted mb-0 hw-partner-hint">教师端仅展示：温湿度、烟雾、红外、学生心率/血氧（隐私最小化，不展示定位/人员密度/摄像头/语音）。</p></div>
-      {% else %}
-      <div class="col-12"><p class="small text-muted mb-0 hw-partner-hint">以下为硬件监测全量可视化，支持环境、心率、语音、定位与人员密度多模块联动。</p></div>
-      {% endif %}
-      <div class="col-12 col-lg-6">
+      <div class="col-12 col-xl-6">
         <article class="hw-card hw-card--wide monitor-card" id="cardTempHum">
-          <div class="hw-card-head"><span class="hw-card-icon">🌡️</span><div><h4 class="hw-card-title">温湿度</h4><p class="hw-card-meta mb-0" id="metaTempHum">—</p></div></div>
-          <div class="hw-kpi-row">
-            <div class="hw-kpi" id="kpiTemp"><span class="hw-kpi-label">温度</span><span class="hw-kpi-value" id="valTemp">—</span><span class="hw-kpi-unit">℃</span></div>
-            <div class="hw-kpi" id="kpiHum"><span class="hw-kpi-label">湿度</span><span class="hw-kpi-value" id="valHum">—</span><span class="hw-kpi-unit">%</span></div>
-          </div>
-          <div class="hw-chart" id="chartTempHum"></div>
-        </article>
-      </div>
-      <div class="col-12 col-md-6 col-lg-3">
-        <article class="hw-card hw-card--alarm monitor-card" id="cardSmoke">
-          <div class="hw-card-head"><span class="hw-card-icon">💨</span><div><h4 class="hw-card-title">烟雾</h4><p class="hw-card-meta mb-0" id="metaSmoke">浓度 · 状态</p></div></div>
-          <div class="hw-kpi hw-kpi--center"><span class="hw-kpi-label">浓度(ppm)</span><span class="hw-kpi-value hw-kpi-value--lg" id="valSmoke">—</span></div>
-          <p class="hw-status hw-status--ok mb-2" id="statusSmoke">正常</p>
-          <div class="hw-chart hw-chart--sm" id="chartSmoke"></div>
-        </article>
-      </div>
-      <div class="col-12 col-md-6 col-lg-3">
-        <article class="hw-card monitor-card" id="cardIr">
-          <div class="hw-card-head"><span class="hw-card-icon" id="iconIr">🚶</span><div><h4 class="hw-card-title">红外检测</h4><p class="hw-card-meta mb-0">区域人员（0=无人，1=有人）</p></div></div>
-          <div class="hw-ir-body text-center py-3"><div class="hw-ir-icon-wrap" id="irIconWrap"><span class="hw-ir-state" id="textIr">—</span></div><p class="small text-muted mb-0 mt-2" id="metaIr">等待数据</p></div>
-        </article>
-      </div>
-      <div class="col-12">
-        <article class="hw-card hw-card--wide monitor-card" id="cardHeart">
           <div class="hw-card-head">
-            <span class="hw-card-icon">❤️</span>
-            <div>
-              <h4 class="hw-card-title">学生心率</h4>
-              <p class="hw-card-meta mb-0" id="metaHeart">静息参考：60–100 次/分</p>
-            </div>
-            <div class="ms-auto d-flex gap-2 flex-wrap">
-              <button type="button" class="btn btn-sm btn-outline-primary hw-btn-range" data-range="today">今日</button>
-              <button type="button" class="btn btn-sm btn-outline-primary hw-btn-range" data-range="7d">近7天</button>
-              <button type="button" class="btn btn-sm btn-outline-primary hw-btn-range" data-range="30d">近30天</button>
-            </div>
-          </div>
-          <div class="row g-3">
-            <div class="col-md-3 text-center">
-              <div class="hw-kpi hw-kpi--center"><span class="hw-kpi-label">当前心率</span><span class="hw-kpi-value hw-kpi-value--lg" id="valHeart">—</span><span class="hw-kpi-unit">bpm</span></div>
-              <div class="hw-kpi hw-kpi--center mt-2"><span class="hw-kpi-label">血氧(SpO₂)</span><span class="hw-kpi-value" id="valSpo2">—</span><span class="hw-kpi-unit">%</span></div>
-              <p class="small mb-1 mt-2" id="hintHeart">数值仅供辅助监测。</p><div class="small text-muted" id="heartStats">今日均值：— · 最高：— · 最低：— · 异常：— 次</div>
-            </div>
-            <div class="col-md-9"><div class="hw-chart hw-chart--heart" id="chartHeart"></div><div class="hw-chart hw-chart--heart mt-2" id="chartSpo2"></div></div>
-          </div>
-          <div class="d-none" id="aiHealthBox"><span id="aiHealthRisk"></span><span id="aiHealthHint"></span><span id="aiHealthMsg"></span></div>
-        </article>
-      </div>
-      {% if r == 'admin' %}
-      <div class="col-12 col-lg-4">
-        <article class="hw-card hw-card--tall hw-card--ld2450 monitor-card" id="cardCrowdLd2450">
-          <div class="hw-card-head"><span class="hw-card-icon">📡</span><div><h4 class="hw-card-title">人员密度（HLK-LD2450）</h4><p class="hw-card-meta mb-0">按 device_id 拉取最新一条</p></div></div>
-          <div class="mb-2"><label class="form-label small text-muted mb-1" for="hwLd2450DeviceId">device_id</label><div class="d-flex gap-2"><input id="hwLd2450DeviceId" class="form-control form-control-sm hw-input" /><button type="button" class="btn btn-sm hw-btn-primary" id="hwLd2450SaveBtn">保存并拉取</button></div></div>
-          <div id="hwLd2450HintEmpty" class="text-muted small mb-2">请填写 device_id 后点击「保存并拉取」。</div>
-          <div id="hwLd2450EmptyData" class="alert alert-light border small py-2 mb-2 d-none">暂无 HLK-LD2450 人员密度监测数据</div>
-          <div id="hwLd2450Body" class="d-none">
-            <ul class="list-unstyled small mb-2 hw-ld2450-kv">
-              <li class="d-flex justify-content-between"><span class="text-muted">区域人数</span><strong id="hwLd2450People">—</strong></li>
-              <li class="d-flex justify-content-between"><span class="text-muted">存在状态</span><strong id="hwLd2450Presence">—</strong></li>
-              <li class="d-flex justify-content-between"><span class="text-muted">距离</span><strong id="hwLd2450Distance">—</strong></li>
-              <li class="d-flex justify-content-between"><span class="text-muted">密度/拥挤度</span><strong id="hwLd2450Density">—</strong></li>
-              <li class="d-flex justify-content-between"><span class="text-muted">轨迹/运动</span><strong id="hwLd2450Trajectory">—</strong></li>
-              <li class="d-flex justify-content-between"><span class="text-muted">入库时间</span><strong id="hwLd2450CreateTime">—</strong></li>
-            </ul>
-            <div id="hwLd2450AiEmpty" class="text-muted small">暂未生成豆包AI安全分析</div>
-            <div id="hwLd2450AiBody" class="d-none small">
-              <p class="fw-medium mb-1" id="hwLd2450AiSummary">—</p>
-              <p class="mb-1">拥挤度：<span id="hwLd2450AiCrowd">—</span></p>
-              <p class="mb-1">风险提示：<span id="hwLd2450AiRisk">—</span></p>
-              <p class="mb-1">置信度：<span id="hwLd2450AiConfidence">—</span></p>
-              <p class="mb-0">建议：<span id="hwLd2450AiAdvice">—</span></p>
-            </div>
-            <details class="mt-2 small"><summary class="text-muted">原始 JSON（节选）</summary><pre class="hw-ld2450-pre mb-0 mt-1" id="hwLd2450RawJson">—</pre></details>
-            <div id="hwLd2450TrajVizWrap" class="d-none"><div id="hwLd2450TrajVizInner"></div></div>
-          </div>
-        </article>
-      </div>
-      <div class="col-12 col-lg-8">
-        <article class="hw-card hw-card--wide monitor-card" id="cardCrowdHeat"><div class="hw-card-head"><span class="hw-card-icon">📊</span><div><h4 class="hw-card-title">人员数量热力（时间 × 强度）</h4><p class="hw-card-meta mb-0">来自统一上报中的 crowd 序列</p></div></div><div class="hw-chart hw-chart--heat" id="chartCrowdHeat"></div></article>
-      </div>
-      {% if r == 'admin' %}
-      <div class="col-12">
-        <article class="hw-card hw-card--wide" id="cardCamAi">
-          <div class="hw-card-head">
-            <span class="hw-card-icon">📷</span>
+            {{ ico_tile('ic-temp') }}
             <div class="flex-grow-1 min-w-0">
-              <h4 class="hw-card-title">摄像头 AI</h4>
-              <p class="hw-card-meta mb-0" id="metaCamAi">按 device_id 查询 · 状态 · 画面预览</p>
+              <h4 class="hw-card-title">温湿度监测</h4>
+              <p class="hw-card-meta mb-0">预警阈值 温度 ≥ 37.5 ℃ · 湿度 ≥ 80 %</p>
             </div>
           </div>
-          <div class="row g-2 align-items-end mb-2">
-            <div class="col-md-4">
-              <input id="hwCamDeviceId" class="form-control form-control-sm hw-input" placeholder="device_id（与摄像头上报一致）">
+          <div class="row g-2 mb-2">
+            <div class="col-6">
+              <div class="hw-kpi" id="kpiTemp">
+                <span class="hw-kpi-label">当前温度</span>
+                <span class="hw-kpi-value" id="valTemp">—</span>
+              </div>
             </div>
-            <div class="col-md-8 d-flex gap-2 flex-wrap">
-              <button type="button" id="hwCamSaveBtn" class="btn btn-sm hw-btn-primary">保存并查询</button>
-              <button type="button" id="hwCamQueryBtn" class="btn btn-sm btn-outline-primary">查询</button>
-              <button type="button" id="hwCamAutoBtn" class="btn btn-sm btn-outline-primary">自动刷新：关</button>
+            <div class="col-6">
+              <div class="hw-kpi" id="kpiHum">
+                <span class="hw-kpi-label">当前湿度</span>
+                <span class="hw-kpi-value" id="valHum">—</span>
+              </div>
             </div>
           </div>
-          <div id="hwCamMsg" class="alert alert-info py-2 d-none mt-2 mb-2"></div>
-          <div class="hw-cam-preview rounded-3 overflow-hidden bg-light border mb-2">
-            <img id="hwCamPreview" class="w-100 d-none" alt="">
-            <div id="hwCamPlaceholder" class="p-2 text-muted small">请输入 device_id 后查询</div>
-          </div>
-          <a id="hwCamViewBtn" class="btn btn-sm btn-outline-primary disabled" href="javascript:void(0)">查看原图</a>
-          <p class="hw-status hw-status--ok mt-2 mb-1" id="hwCamStatus">—</p>
-          <p class="small text-muted mb-0" id="hwCamDetail">—</p>
+          <p class="small text-muted mb-2" id="metaTempHum">—</p>
+          <div class="hw-chart hw-chart--sm" id="chartTempHum" role="img" aria-label="温湿度趋势图"></div>
         </article>
       </div>
-      <div class="col-12"><article class="hw-card hw-card--wide" id="cardVoice"><div class="hw-card-head"><span class="hw-card-icon">🎙️</span><div><h4 class="hw-card-title">语音识别</h4></div></div><div class="row g-2"><div class="col-md-4"><input id="hwVoiceDeviceId" class="form-control form-control-sm hw-input" placeholder="device_id"></div><div class="col-md-2"><input id="hwVoiceLimit" type="number" class="form-control form-control-sm hw-input" value="10"></div><div class="col-md-6 d-flex gap-2"><button type="button" id="hwVoiceSaveBtn" class="btn btn-sm hw-btn-primary">保存并查询</button><button type="button" id="hwVoiceQueryBtn" class="btn btn-sm btn-outline-primary">查询</button><button type="button" id="hwVoiceClearNormalBtn" class="btn btn-sm btn-outline-danger">清除普通</button><button type="button" id="hwVoiceClearAbnormalBtn" class="btn btn-sm btn-outline-danger">清除异常</button></div></div><div class="row g-2 mt-2"><div class="col-md-6"><div class="small text-muted">普通语音</div><div id="hwVoiceText" class="small">—</div><ul id="hwVoiceNormalList" class="small mb-0"></ul></div><div class="col-md-6"><div class="small text-muted">异常语音</div><div id="hwVoiceAlarm" class="small">正常</div><div id="hwVoiceAbnormalText" class="small">—</div><ul id="hwVoiceAbnormalList" class="small mb-0"></ul></div></div></article></div>
-      <div class="col-12"><article class="hw-card hw-card--wide" id="cardBleLocation"><div class="hw-card-head"><span class="hw-card-icon">📍</span><div><h4 class="hw-card-title">蓝牙定位（室内）</h4></div></div><div class="row g-2 align-items-end"><div class="col-md-4"><input id="hwBleDeviceId" class="form-control form-control-sm hw-input" placeholder="device_id"></div><div class="col-md-2"><input id="hwBleLimit" type="number" value="100" class="form-control form-control-sm hw-input"></div><div class="col-md-6 d-flex gap-2"><button type="button" id="hwBleQueryBtn" class="btn btn-sm hw-btn-primary">查询定位</button><button type="button" id="hwBleAutoBtn" class="btn btn-sm btn-outline-primary">自动刷新：关</button></div></div><div id="hwBleMsg" class="alert alert-info py-2 d-none mt-2 mb-2"></div><div class="small">最新：<span id="hwBleLatestDevice">—</span> / X <span id="hwBleLatestX">—</span> / Y <span id="hwBleLatestY">—</span> / 区域 <span id="hwBleLatestZoneText">—</span> / 时间 <span id="hwBleLatestTs">—</span> / 入库 <span id="hwBleLatestCt">—</span></div><div class="table-responsive rounded-3 border bg-white mt-2"><table class="table table-sm mb-0"><tbody id="hwBleHistoryBody"><tr><td class="text-muted">请输入 device_id 后查询</td></tr></tbody></table></div></article></div>
-      <div class="col-12"><article class="hw-card hw-card--wide" id="cardGpsLocation"><div class="hw-card-head"><span class="hw-card-icon">🛰️</span><div><h4 class="hw-card-title">GPS 定位（室外）</h4></div></div><div class="row g-2 align-items-end"><div class="col-md-4"><input id="hwGpsDeviceId" class="form-control form-control-sm hw-input" placeholder="device_id"></div><div class="col-md-2"><input id="hwGpsLimit" type="number" value="100" class="form-control form-control-sm hw-input"></div><div class="col-md-6 d-flex gap-2"><button type="button" id="hwGpsQueryBtn" class="btn btn-sm hw-btn-primary">查询 GPS</button><button type="button" id="hwGpsAutoBtn" class="btn btn-sm btn-outline-primary">自动刷新：关</button></div></div><div id="hwGpsMsg" class="alert alert-info py-2 d-none mt-2 mb-2"></div><div class="small">最新：<span id="hwGpsLatestDevice">—</span> / 纬度 <span id="hwGpsLatestLat">—</span> / 经度 <span id="hwGpsLatestLng">—</span> / 海拔 <span id="hwGpsLatestAlt">—</span> / 速度 <span id="hwGpsLatestSpeed">—</span> / 地址 <span id="hwGpsLatestAddress">—</span> / 时间 <span id="hwGpsLatestTs">—</span> / 入库 <span id="hwGpsLatestCt">—</span></div><div class="table-responsive rounded-3 border bg-white mt-2"><table class="table table-sm mb-0"><tbody id="hwGpsHistoryBody"><tr><td class="text-muted">请输入 device_id 后查询</td></tr></tbody></table></div><div id="hwGpsMap" class="rounded-3 border mt-2" style="height:320px" data-tdt-key="fbc5632a1019b64bbcf703b9b76bdf61" data-tdt-geocode-key="cddb1485469b877699277450e111d794" data-default-lng="103.9" data-default-lat="30.8" data-default-zoom="15"></div><div class="small text-muted mt-2" id="hwGpsMapAttribution">地图来源：国家地理信息公共服务平台 天地图</div></article></div>
-      {% endif %}
-      {% endif %}
+      <div class="col-12 col-xl-6">
+        <article class="hw-card hw-card--alarm monitor-card" id="cardSmoke">
+          <div class="hw-card-head">
+            {{ ico_tile('ic-smoke') }}
+            <div class="flex-grow-1 min-w-0">
+              <h4 class="hw-card-title">烟雾浓度</h4>
+              <p class="hw-card-meta mb-0">分级阈值 预警 180 · 报警 300</p>
+            </div>
+          </div>
+          <div class="d-flex justify-content-between align-items-center mb-2 gap-2">
+            <div>
+              <div class="small text-muted">当前浓度</div>
+              <div class="fs-3 fw-bold" id="valSmoke">—</div>
+            </div>
+            <span class="hw-status hw-status--ok" id="statusSmoke">正常</span>
+          </div>
+          <p class="small text-muted mb-2" id="metaSmoke">—</p>
+          <div class="hw-chart hw-chart--sm" id="chartSmoke" role="img" aria-label="烟雾浓度趋势图"></div>
+        </article>
+      </div>
     </div>
   </section>
+
+  <!-- ④ 人员感知：在场与密度 -->
+  <section class="hw-group mt-4">
+    <div class="pf-sub-head">
+      <h3>人员感知</h3>
+      <p class="mb-0 small text-muted">由单点在场判定扩展到区域密度，识别聚集风险。</p>
+    </div>
+    <div class="row g-3 hw-cards-row">
+      <div class="col-12 col-xl-4">
+        <article class="hw-card monitor-card" id="cardIr">
+          <div class="hw-card-head">
+            {{ ico_tile('ic-infrared') }}
+            <div class="flex-grow-1 min-w-0">
+              <h4 class="hw-card-title">红外人体感知</h4>
+              <p class="hw-card-meta mb-0">静默超时触发在场告警</p>
+            </div>
+          </div>
+          <div class="hw-ir-body {% if r == 'teacher' %}flex-column align-items-stretch{% else %}d-flex align-items-center justify-content-between{% endif %}" id="irBody">
+            <div class="d-flex align-items-center gap-2">
+              <span class="fw-bold" id="textIr">—</span>
+              <span id="iconIr">—</span>
+            </div>
+            <p class="small text-muted mb-0" id="metaIr">—</p>
+          </div>
+        </article>
+      </div>
+      <div class="col-12 col-xl-8">
+        <article class="hw-card hw-card--tall hw-card--ld2450 monitor-card" id="cardCrowdLd2450">
+          <div class="hw-card-head">
+            {{ ico_tile('ic-radar') }}
+            <div class="flex-grow-1 min-w-0">
+              <h4 class="hw-card-title">毫米波人员密度</h4>
+              <p class="hw-card-meta mb-0">区域人数、存在判定与智能安全分析</p>
+            </div>
+          </div>
+          <div class="mb-2">
+            <label for="hwLd2450DeviceId" class="form-label small text-muted mb-1">终端编号</label>
+            <div class="d-flex flex-column flex-sm-row gap-2 align-items-stretch">
+              <input
+                id="hwLd2450DeviceId"
+                type="text"
+                class="form-control form-control-sm hw-input flex-grow-1"
+                placeholder="与现场密度雷达上报编号一致"
+                autocomplete="off"
+              />
+              <button type="button" class="pf-btn pf-btn--primary text-nowrap" id="hwLd2450SaveBtn">保存并拉取</button>
+            </div>
+          </div>
+          <div id="hwLd2450HintEmpty" class="text-muted small mb-2">请填写终端编号后点击「保存并拉取」。</div>
+          <div id="hwLd2450EmptyData" class="text-muted small d-none mt-0 mb-2" role="status">暂无人员密度监测数据</div>
+          <div id="hwLd2450Body" class="d-none">
+            <div class="hw-ld2450-split">
+              <div class="hw-ld2450-pane">
+                <p class="small fw-semibold mb-2 hw-ld2450-pane-title">现场监测数据</p>
+                <dl class="row gx-3 gy-1 mb-0 small align-items-center">
+                  <dt class="col-5 text-muted fw-medium">区域人数</dt>
+                  <dd class="col-7 mb-0 fw-semibold"><span class="pf-num" id="hwLd2450People">—</span><em>人</em></dd>
+                  <dt class="col-5 text-muted fw-medium">存在状态</dt>
+                  <dd class="col-7 mb-0 fw-semibold" id="hwLd2450Presence">—</dd>
+                  <dt class="col-5 text-muted fw-medium">目标距离</dt>
+                  <dd class="col-7 mb-0 fw-semibold"><span class="pf-num" id="hwLd2450Distance">—</span></dd>
+                  <dt class="col-5 text-muted fw-medium">密度 / 拥挤</dt>
+                  <dd class="col-7 mb-0 fw-semibold" id="hwLd2450Density">—</dd>
+                  <dt class="col-5 text-muted fw-medium">入库时间</dt>
+                  <dd class="col-7 mb-0 fw-semibold"><span class="pf-num" id="hwLd2450CreateTime">—</span></dd>
+                </dl>
+                <div class="pt-2 mt-2 border-top">
+                  <span class="small text-muted fw-medium">轨迹 / 运动</span>
+                  <p class="small text-break mb-0 mt-1" id="hwLd2450Trajectory">—</p>
+                  <div id="hwLd2450TrajVizWrap" class="hw-ld2450-traj-viz-wrap d-none w-100 mt-2" aria-label="轨迹相对位置示意">
+                    <div class="small text-muted mb-1 hw-ld2450-traj-viz-label">轨迹分布（卡片内相对位置，非真实比例尺）</div>
+                    <div class="hw-ld2450-traj-viz rounded-3 border position-relative overflow-hidden">
+                      <div class="hw-ld2450-traj-viz-inner position-relative w-100 h-100" id="hwLd2450TrajVizInner"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="hw-ld2450-pane">
+                <p class="small fw-semibold mb-2 hw-ld2450-pane-title">智能安全分析</p>
+                <div id="hwLd2450AiEmpty" class="text-muted small mb-0">暂未生成智能安全分析</div>
+                <div id="hwLd2450AiBody" class="d-none">
+                  <p class="small fw-medium mb-2 text-break" id="hwLd2450AiSummary">—</p>
+                  <dl class="row gx-3 gy-1 mb-0 small align-items-center">
+                    <dt class="col-5 text-muted fw-medium">拥挤度判断</dt>
+                    <dd class="col-7 mb-0 fw-semibold" id="hwLd2450AiCrowd">—</dd>
+                    <dt class="col-5 text-muted fw-medium">风险提示</dt>
+                    <dd class="col-7 mb-0 fw-semibold text-danger" id="hwLd2450AiRisk">—</dd>
+                    <dt class="col-5 text-muted fw-medium">研判置信度</dt>
+                    <dd class="col-7 mb-0 fw-semibold" id="hwLd2450AiConfidence">—</dd>
+                  </dl>
+                  <p class="small text-muted mb-0 mt-2">
+                    <span class="fw-semibold text-body">处置建议：</span><span id="hwLd2450AiAdvice" class="text-break">—</span>
+                  </p>
+                </div>
+              </div>
+            </div>
+            <details class="mt-2 small user-select-none d-none d-md-block">
+              <summary class="text-muted">原始报文（节选）</summary>
+              <pre class="hw-ld2450-pre mb-0 mt-1" id="hwLd2450RawJson">—</pre>
+            </details>
+          </div>
+        </article>
+      </div>
+      <div class="col-12">
+        <article class="hw-card hw-card--wide monitor-card" id="cardCrowdHeat">
+          <div class="hw-card-head">
+            {{ ico_tile('ic-chart') }}
+            <div class="flex-grow-1 min-w-0">
+              <h4 class="hw-card-title">密度热力与趋势</h4>
+              <p class="hw-card-meta mb-0">与上方雷达数据同源，按查询区间展示拥挤度变化。</p>
+            </div>
+          </div>
+          <div class="hw-chart hw-chart--heat" id="chartCrowdHeat" role="img" aria-label="人员密度热力图"></div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ⑤ 智能研判：视频与语音 -->
   {% if r == 'admin' %}
-  <section class="hw-section" aria-label="快捷入口">
-    <h3 class="hw-section-title">快捷入口</h3>
-    <div class="row g-3">
-      {% if hw_mode == 'history' %}
-      <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('history_admin_module_page', module_key='temp_hum') }}"><article class="hw-card h-100"><h4 class="hw-card-title mb-1">温湿度</h4><p class="small text-muted mb-0">进入区间数据与趋势曲线</p></article></a></div>
-      <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('history_admin_module_page', module_key='smoke') }}"><article class="hw-card h-100"><h4 class="hw-card-title mb-1">烟雾检测</h4><p class="small text-muted mb-0">进入区间浓度与告警回溯</p></article></a></div>
-      <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('history_admin_module_page', module_key='infrared') }}"><article class="hw-card h-100"><h4 class="hw-card-title mb-1">红外检测</h4><p class="small text-muted mb-0">进入区间有人/无人状态回溯</p></article></a></div>
-      <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('history_admin_module_page', module_key='crowd') }}"><article class="hw-card h-100"><h4 class="hw-card-title mb-1">人员密度</h4><p class="small text-muted mb-0">进入热力与趋势回溯</p></article></a></div>
-      <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('history_admin_module_page', module_key='camera') }}"><article class="hw-card h-100"><h4 class="hw-card-title mb-1">摄像头</h4><p class="small text-muted mb-0">进入区间状态与异常回溯</p></article></a></div>
-      <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('history_admin_module_page', module_key='voice') }}"><article class="hw-card h-100"><h4 class="hw-card-title mb-1">语音识别</h4><p class="small text-muted mb-0">进入语音与异常声回溯</p></article></a></div>
-      <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('history_admin_module_page', module_key='wearable') }}"><article class="hw-card h-100"><h4 class="hw-card-title mb-1">可穿戴移动终端</h4><p class="small text-muted mb-0">进入心率/定位区间回溯</p></article></a></div>
-      {% else %}
-      <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='temp_hum') }}"><article class="hw-card h-100"><h4 class="hw-card-title mb-1">温湿度</h4><p class="small text-muted mb-0">进入实时数据与趋势曲线</p></article></a></div>
-      <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='smoke') }}"><article class="hw-card h-100"><h4 class="hw-card-title mb-1">烟雾检测</h4><p class="small text-muted mb-0">进入浓度、预警与报警详情</p></article></a></div>
-      <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='infrared') }}"><article class="hw-card h-100"><h4 class="hw-card-title mb-1">红外检测</h4><p class="small text-muted mb-0">进入有人/无人状态详情</p></article></a></div>
-      <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='crowd') }}"><article class="hw-card h-100"><h4 class="hw-card-title mb-1">人员密度</h4><p class="small text-muted mb-0">进入雷达与热力趋势详情</p></article></a></div>
-      <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='camera') }}"><article class="hw-card h-100"><h4 class="hw-card-title mb-1">摄像头</h4><p class="small text-muted mb-0">进入监测画面与状态详情</p></article></a></div>
-      <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='voice') }}"><article class="hw-card h-100"><h4 class="hw-card-title mb-1">语音识别</h4><p class="small text-muted mb-0">进入语音与异常声详情</p></article></a></div>
-      <div class="col-12 col-md-6 col-xl-3"><a class="text-decoration-none" href="{{ url_for('hardware_admin_module_page', module_key='wearable') }}"><article class="hw-card h-100"><h4 class="hw-card-title mb-1">可穿戴移动终端</h4><p class="small text-muted mb-0">按学生列表查看心率、蓝牙定位、GPS定位</p></article></a></div>
-      {% endif %}
+  <section class="hw-group mt-4">
+    <div class="pf-sub-head">
+      <h3>智能研判</h3>
+      <p class="mb-0 small text-muted">视频与语音的现场识别结果，用于复核告警真伪。</p>
+    </div>
+    <div class="row g-3 hw-cards-row">
+      <div class="col-12 col-xl-6">
+        <article class="hw-card monitor-card" id="cardCamAi">
+          <div class="hw-card-head">
+            {{ ico_tile('ic-camera') }}
+            <div class="flex-grow-1 min-w-0">
+              <h4 class="hw-card-title">视频行为研判</h4>
+              <p class="hw-card-meta mb-0">抓取现场画面并生成识别结论</p>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-2 mb-2 align-items-end">
+            <div class="flex-grow-1" style="min-width: 9rem">
+              <label for="hwCamDeviceId" class="form-label small text-muted mb-1">摄像头编号</label>
+              <input id="hwCamDeviceId" type="text" class="form-control form-control-sm hw-input w-100" placeholder="填写摄像头编号" autocomplete="off" />
+            </div>
+            <button type="button" class="pf-btn pf-btn--primary text-nowrap" id="hwCamQueryBtn">查询并保存</button>
+            <button type="button" class="pf-btn text-nowrap" id="hwCamAutoBtn" data-off="已关闭自动">关闭自动抓帧</button>
+          </div>
+          <div id="hwCamMsg" class="small text-muted mb-2 d-none"></div>
+          <dl class="row gx-3 gy-1 mb-2 small align-items-center">
+            <dt class="col-5 text-muted fw-medium">识别结论</dt>
+            <dd class="col-7 mb-0 fw-semibold" id="hwCamStatus">—</dd>
+            <dt class="col-5 text-muted fw-medium">数据时间</dt>
+            <dd class="col-7 mb-0 fw-semibold"><span class="pf-num" id="metaCamAi">—</span></dd>
+          </dl>
+          <p class="small mb-0" id="hwCamDetail">—</p>
+          <div class="mt-2 hw-cam-preview position-relative rounded-3 overflow-hidden border bg-light" id="hwCamPreviewWrap">
+            <img id="hwCamPreview" alt="摄像头抓拍预览" class="d-none w-100" style="max-height: 220px; object-fit: cover" />
+            <div id="hwCamPlaceholder" class="text-muted small text-center py-5">尚未抓图：填写编号后点击「查询并保存」，或等待自动抓帧。</div>
+          </div>
+          <div class="d-flex flex-wrap gap-2 mt-2">
+            <button type="button" class="pf-btn" id="hwCamViewBtn">放大画面</button>
+            <button type="button" class="pf-btn pf-btn--primary d-none" id="hwCamSaveBtn">保存本次截图</button>
+          </div>
+        </article>
+      </div>
+      <div class="col-12 col-xl-6">
+        <article class="hw-card monitor-card" id="cardVoice">
+          <div class="hw-card-head">
+            {{ ico_tile('ic-mic') }}
+            <div class="flex-grow-1 min-w-0">
+              <h4 class="hw-card-title">语音异常研判</h4>
+              <p class="hw-card-meta mb-0">分贝与异常声（呼救、尖叫）识别结果</p>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap gap-2 mb-2 align-items-end">
+            <div class="flex-grow-1" style="min-width: 9rem">
+              <label for="hwVoiceDeviceId" class="form-label small text-muted mb-1">拾音终端编号</label>
+              <input id="hwVoiceDeviceId" type="text" class="form-control form-control-sm hw-input w-100" placeholder="填写语音终端编号" autocomplete="off" />
+            </div>
+            <button type="button" class="pf-btn pf-btn--primary text-nowrap" id="hwVoiceQueryBtn">查询并保存</button>
+            <button type="button" class="pf-btn text-nowrap" id="hwVoiceSaveBtn">仅保存文本</button>
+            <button type="button" class="pf-btn text-nowrap" id="hwVoiceClearNormalBtn" title="清空异常文本">清空识别文本</button>
+            <button type="button" class="pf-btn pf-btn--warn text-nowrap" id="hwVoiceClearAbnormalBtn" title="清空异常声识别结果">清空异常记录</button>
+          </div>
+          <div id="hwVoiceMsg" class="small text-muted mb-2 d-none"></div>
+          <p class="small text-muted mb-1">现场识别文本</p>
+          <textarea id="hwVoiceText" class="form-control form-control-sm" rows="3" placeholder="语音转写文本"></textarea>
+          <p class="small text-muted mt-2 mb-1" id="hwVoiceAbnormalText">异常声识别结果</p>
+          <div id="hwVoiceAlarm" class="pf-tag pf-tag--high d-none mb-2" role="status" aria-live="polite">现场异常声告警</div>
+          <div class="d-flex justify-content-end mb-2">
+            <button type="button" class="pf-btn text-nowrap" id="hwVoiceAutoBtn" data-off="已关闭自动">关闭自动拉取</button>
+          </div>
+          <div class="mb-2">
+            <p class="small fw-semibold mb-1 text-success">正常识别</p>
+            <ul class="list-unstyled small mb-0 hw-voice-list" id="hwVoiceNormalList"></ul>
+          </div>
+          <div>
+            <p class="small fw-semibold mb-1 text-danger">异常识别</p>
+            <ul class="list-unstyled small mb-0 hw-voice-list" id="hwVoiceAbnormalList"></ul>
+          </div>
+        </article>
+      </div>
     </div>
   </section>
   {% endif %}
-    {% endif %}
+
+  <!-- ⑥ 学生体征：个体健康 -->
+  <section class="hw-group mt-4">
+    <div class="pf-sub-head">
+      <h3>学生体征</h3>
+      <p class="mb-0 small text-muted">可穿戴终端上报的心率与血氧，异常记录单独留存。</p>
+    </div>
+    <div class="row g-3 hw-cards-row">
+      <div class="col-12">
+        <article class="hw-card hw-card--wide monitor-card" id="cardHeart">
+          <div class="hw-card-head">
+            {{ ico_tile('ic-heart') }}
+            <div class="flex-grow-1 min-w-0">
+              <h4 class="hw-card-title">心率与血氧</h4>
+              <p class="hw-card-meta mb-0">正常区间 心率 60 – 100 次/分 · 血氧 ≥ 95 %</p>
+            </div>
+          </div>
+          <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-2">
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+              <span class="small fw-semibold text-nowrap">健康度</span>
+              <span class="pf-tag pf-tag--mute" id="aiHealthRisk">—</span>
+              <span class="small text-muted text-break" id="aiHealthHint">—</span>
+            </div>
+            <div class="d-flex gap-2 align-items-center flex-wrap">
+              <input type="datetime-local" class="form-control form-control-sm hw-input" id="heartRangeStart" />
+              <input type="datetime-local" class="form-control form-control-sm hw-input" id="heartRangeEnd" />
+              <button type="button" class="pf-btn pf-btn--primary" id="heartQueryBtn">查询区间</button>
+              <button type="button" class="pf-btn" id="heartLiveBtn">回到实时</button>
+            </div>
+          </div>
+          <div id="aiHealthMsg" class="pf-tag pf-tag--high d-none mb-2" role="status"></div>
+          <div id="aiHealthBox" class="pf-tag pf-tag--warn d-none mb-2" role="status">—</div>
+          <div class="row g-2">
+            <div class="col-6 col-xl-3">
+              <div class="hw-kpi">
+                <span class="hw-kpi-label">当前心率</span>
+                <span class="hw-kpi-value" id="valHeart">—</span>
+              </div>
+            </div>
+            <div class="col-6 col-xl-3">
+              <div class="hw-kpi">
+                <span class="hw-kpi-label">当前血氧</span>
+                <span class="hw-kpi-value" id="valSpo2">—</span>
+              </div>
+            </div>
+            <div class="col-12 col-xl-6">
+              <p class="small text-muted mb-0">
+                <span id="hintHeart">—</span><br />
+                <span class="fw-semibold text-body">异常：</span><span id="metaHeart">—</span>
+              </p>
+            </div>
+          </div>
+          <div class="row g-2 mt-1">
+            <div class="col-12 col-xl-6">
+              <p class="small fw-semibold mb-1 hw-ld2450-pane-title">心率趋势</p>
+              <div class="hw-chart hw-chart--sm" id="chartHeart" role="img" aria-label="心率趋势图"></div>
+            </div>
+            <div class="col-12 col-xl-6">
+              <p class="small fw-semibold mb-1 hw-ld2450-pane-title">血氧趋势</p>
+              <div class="hw-chart hw-chart--sm" id="chartSpo2" role="img" aria-label="血氧趋势图"></div>
+            </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ⑦ 定位终端：个体位置 -->
+  {% if r == 'admin' %}
+  <section class="hw-group mt-4">
+    <div class="pf-sub-head">
+      <h3>定位终端</h3>
+      <p class="mb-0 small text-muted">室内信标与室外卫星定位分列查询，可按终端回溯轨迹。</p>
+    </div>
+    <div class="row g-3 hw-cards-row">
+      <div class="col-12 col-xl-6">
+        <article class="pf-panel h-100" id="cardBleLocation">
+          <div class="pf-panel-head">
+            <h3 class="pf-panel-title">室内信标定位<span class="pf-tag pf-tag--mute">回溯查询</span></h3>
+            <span class="pf-panel-note">按信标编号回溯入库记录，并按分区规则归档区域</span>
+            <div class="pf-panel-tools">
+              <button type="button" class="pf-btn text-nowrap" id="hwBleAutoBtn" data-off="已关闭自动">关闭自动刷新</button>
+            </div>
+          </div>
+          <div class="pf-panel-body">
+          <div class="d-flex flex-wrap gap-2 mb-2 align-items-end">
+            <div class="flex-grow-1" style="min-width: 9rem">
+              <label for="hwBleDeviceId" class="form-label small text-muted mb-1">终端编号</label>
+              <input id="hwBleDeviceId" type="text" class="form-control form-control-sm hw-input w-100" placeholder="填写室内定位终端编号" autocomplete="off" />
+            </div>
+            <div>
+              <label for="hwBleLimit" class="form-label small text-muted mb-1">条数</label>
+              <input id="hwBleLimit" type="number" min="1" max="200" class="form-control form-control-sm hw-input" style="width: 5.5rem" value="50" />
+            </div>
+            <button type="button" class="pf-btn pf-btn--primary text-nowrap" id="hwBleQueryBtn">查询回溯</button>
+          </div>
+          <div id="hwBleMsg" class="small text-muted mb-2 d-none"></div>
+          <div class="table-responsive" style="max-height: 20rem">
+            <table class="table table-sm mb-0 align-middle">
+              <thead>
+                <tr>
+                  <th scope="col">终端编号</th>
+                  <th scope="col">入库时间</th>
+                  <th scope="col">所在区域</th>
+                  <th scope="col">平面坐标</th>
+                </tr>
+              </thead>
+              <tbody id="hwBleHistoryBody">
+                <tr>
+                  <td colspan="4" class="text-muted small">等待查询</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          </div>
+        </article>
+      </div>
+      <div class="col-12 col-xl-6">
+        <article class="pf-panel h-100" id="cardGpsLocation">
+          <div class="pf-panel-head">
+            <h3 class="pf-panel-title">室外卫星定位<span class="pf-tag pf-tag--mute">轨迹回溯</span></h3>
+            <span class="pf-panel-note">按终端编号回溯轨迹，可叠加地图查看点位</span>
+            <div class="pf-panel-tools">
+              <button type="button" class="pf-btn text-nowrap" id="hwGpsAutoBtn" data-off="已关闭自动">关闭自动刷新</button>
+            </div>
+          </div>
+          <div class="pf-panel-body">
+          <div class="d-flex flex-wrap gap-2 mb-2 align-items-end">
+            <div class="flex-grow-1" style="min-width: 9rem">
+              <label for="hwGpsDeviceId" class="form-label small text-muted mb-1">终端编号</label>
+              <input id="hwGpsDeviceId" type="text" class="form-control form-control-sm hw-input w-100" placeholder="填写卫星定位终端编号" autocomplete="off" />
+            </div>
+            <div>
+              <label for="hwGpsLimit" class="form-label small text-muted mb-1">条数</label>
+              <input id="hwGpsLimit" type="number" min="1" max="200" class="form-control form-control-sm hw-input" style="width: 5.5rem" value="50" />
+            </div>
+            <button type="button" class="pf-btn pf-btn--primary text-nowrap" id="hwGpsQueryBtn">查询回溯</button>
+          </div>
+          <div id="hwGpsMsg" class="small text-muted mb-2 d-none"></div>
+          <div id="hwMapWrap" class="mb-2 d-none">
+            <div class="hw-map-head d-flex justify-content-between align-items-center gap-2 mb-1">
+              <span class="small text-muted">地图点位</span>
+              <button type="button" class="pf-btn text-nowrap" id="hwGpsMapBtn">收起地图</button>
+            </div>
+            <div
+              id="hwMap"
+              data-tdt-key="{{ tdt_key }}"
+              style="height: 240px; border-radius: 12px; border: 1px solid #e3e8ef; overflow: hidden"
+            ></div>
+            <p class="small text-muted mb-0 mt-1">地图使用天地图开放服务，需服务器可访问外网；若无法加载可关闭弹窗继续使用表格回溯。</p>
+          </div>
+          <div class="table-responsive" style="max-height: 20rem">
+            <table class="table table-sm mb-0 align-middle">
+              <thead>
+                <tr>
+                  <th scope="col">序号</th>
+                  <th scope="col">入库时间</th>
+                  <th scope="col">经纬度</th>
+                  <th scope="col">终端编号</th>
+                  <th scope="col">运动状态</th>
+                </tr>
+              </thead>
+              <tbody id="hwGpsHistoryBody">
+                <tr>
+                  <td colspan="5" class="text-muted small">等待查询</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  {% endif %}
+
+  {% if hw_mode != 'history' %}
+  <!-- ⑧ 模块视图：按维度单独查看（管理员与教师通用） -->
+  <section class="hw-group mt-4" data-hw-nav>
+    <section class="pf-panel">
+      <div class="pf-panel-head">
+        <h3 class="pf-panel-title">模块视图</h3>
+        <span class="pf-panel-note">从全量看板进入单一维度，只保留该模块的读数与图表</span>
+      </div>
+      <div class="pf-panel-body">
+        <div class="hw-module-links d-flex flex-wrap gap-1">
+          {% set module_links = [
+            ('temp_hum', '温湿度', '环境监测'),
+            ('smoke', '烟雾', '环境监测'),
+            ('infrared', '红外', '人员感知'),
+            ('crowd', '人员密度', '人员感知'),
+            ('camera', '视频研判', '智能研判'),
+            ('voice', '语音研判', '智能研判'),
+            ('heart', '心率血氧', '学生体征'),
+          ] %}
+          {% set mod_ep = 'hardware_admin_module_page' if r == 'admin' else 'hardware_teacher_module_page' %}
+          {% for key, label, dim in module_links %}
+          <a class="pf-btn" data-module="{{ key }}" href="{{ url_for(mod_ep, module_key=key) }}">
+            <span data-hw-module="{{ key }}">{{ label }}</span>
+          </a>
+          {% endfor %}
+        </div>
+      </div>
+    </section>
+  </section>
+  {% endif %}
+
+  <!-- ⑨ 终端接入：来自上报数据的设备清单 -->
+  {% if hw_mode != 'history' %}
+  <section class="hw-group mt-4" id="hwGroupExt">
+    <section class="pf-panel">
+      <div class="pf-panel-head">
+        <h3 class="pf-panel-title">终端接入</h3>
+        <span class="pf-panel-note">本次上报中各终端的在线、电量与固件状态</span>
+      </div>
+      <div class="pf-panel-body">
+        <div class="pf-stat-strip p-0" id="hwExtensions"></div>
+      </div>
+    </section>
+  </section>
+  {% endif %}
+  {% endif %}
 </div>
 
-<div class="modal fade" id="hwAlarmModal" tabindex="-1" aria-labelledby="hwAlarmTitle" aria-hidden="true">
-  <div class="modal-dialog modal-dialog-centered">
-    <div class="modal-content hw-modal">
-      <div class="modal-header border-0">
-        <h5 class="modal-title fw-bold" id="hwAlarmTitle">安全告警</h5>
+<!-- 告警详情弹窗 -->
+<div class="modal fade" id="hwAlarmModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">告警详情</h5>
         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="关闭"></button>
       </div>
-      <div class="modal-body" id="hwAlarmBody"></div>
+      <div class="modal-body" id="hwAlarmBody">—</div>
+      <div class="modal-footer">
+        <button type="button" class="pf-btn" data-bs-dismiss="modal">关闭</button>
+      </div>
     </div>
   </div>
 </div>
 
-{% if hw_mode != 'history' %}
+{% if r == 'admin' %}
 <script>
   (function () {
-    const mapBox = document.getElementById("hwGpsMap");
-    if (!mapBox) return;
-    const sdkBase = "https://api.tianditu.gov.cn/api?v=4.0&tk=";
-    const geocodeApi = "/api/gps/reverse-geocode";
-    const tk = (mapBox.dataset.tdtKey || "").trim();
-    const geocodeTk = (mapBox.dataset.tdtGeocodeKey || "").trim();
-    if (!tk) return;
+    var wrap = document.getElementById("hwMapWrap");
+    var mapEl = document.getElementById("hwMap");
+    var tbody = document.getElementById("hwGpsHistoryBody");
+    var deviceId = document.getElementById("hwGpsDeviceId");
+    var btnMap = document.getElementById("hwGpsMapBtn");
+    if (!wrap || !mapEl || !btnMap) return;
+    var map = null;
+    var mk = null;
 
-    function esc(s) {
-      return String(s == null ? "" : s)
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
+    function tdtKey() {
+      var el = document.querySelector("[data-tdt-key]");
+      return el ? (el.getAttribute("data-tdt-key") || "").trim() : "";
     }
-    function toPoint(item) {
-      if (!item) return null;
-      const lat = Number(item.latitude);
-      const lng = Number(item.longitude);
-      if (Number.isNaN(lat) || Number.isNaN(lng)) return null;
-      if (lat < -90 || lat > 90 || lng < -180 || lng > 180) return null;
-      return { lat, lng };
-    }
-    let map = null;
-    let marker = null;
-    let polyline = null;
-    let label = null;
-    let geocodeSeq = 0;
-
-    function setAddressText(v) {
-      const node = document.getElementById("hwGpsLatestAddress");
-      if (!node) return;
-      node.textContent = v || "地址解析中/暂无详细地址";
-    }
-    function reverseGeocode(lat, lng) {
-      if (!geocodeTk) return Promise.resolve("地址解析中/暂无详细地址");
-      const reqId = ++geocodeSeq;
-      return fetch(
-        geocodeApi + "?latitude=" + encodeURIComponent(String(lat)) + "&longitude=" + encodeURIComponent(String(lng)),
-        { method: "GET", credentials: "same-origin" }
-      )
-        .then((r) => (r.ok ? r.json() : Promise.reject(new Error("geocoder api not ok"))))
-        .then((resp) => {
-          if (reqId !== geocodeSeq) return "";
-          const addr = (resp && resp.data && resp.data.address) || "";
-          return addr || "地址解析中/暂无详细地址";
-        })
-        .catch(() => "地址解析中/暂无详细地址");
-    }
-    function ensureSdk() {
-      if (window.T && window.T.Map) return Promise.resolve();
-      return new Promise((resolve, reject) => {
-        const old = document.querySelector("script[data-gps-tdt='1']");
-        if (old) {
-          old.addEventListener("load", resolve, { once: true });
-          old.addEventListener("error", () => reject(new Error("天地图脚本加载失败")), { once: true });
-          return;
-        }
-        const s = document.createElement("script");
-        s.src = sdkBase + encodeURIComponent(tk);
-        s.async = true;
-        s.defer = true;
-        s.dataset.gpsTdt = "1";
-        s.onload = resolve;
-        s.onerror = () => reject(new Error("天地图脚本加载失败"));
-        document.head.appendChild(s);
+    if (window.__hwTdtReady && window.__hwTdtReady.catch) {
+      window.__hwTdtReady.catch(function () {
+        if (wrap) wrap.classList.add("d-none");
+        if (btnMap) btnMap.style.display = "none";
       });
     }
-    function initMap() {
-      if (map || !(window.T && window.T.Map)) return;
-      const lng = Number(mapBox.dataset.defaultLng || "103.9");
-      const lat = Number(mapBox.dataset.defaultLat || "30.8");
-      const zoom = Number(mapBox.dataset.defaultZoom || "15");
-      map = new T.Map("hwGpsMap");
-      map.centerAndZoom(new T.LngLat(Number.isNaN(lng) ? 103.9 : lng, Number.isNaN(lat) ? 30.8 : lat), Number.isNaN(zoom) ? 15 : zoom);
-      if (map.enableScrollWheelZoom) map.enableScrollWheelZoom();
-    }
-    async function draw(latestItem, historyItems) {
-      if (!map) return;
-      const latest = toPoint(latestItem);
-      const track = (Array.isArray(historyItems) ? historyItems : []).map(toPoint).filter(Boolean);
-      if (marker) { try { map.removeOverLay(marker); } catch (e) {} marker = null; }
-      if (polyline) { try { map.removeOverLay(polyline); } catch (e) {} polyline = null; }
-      if (label) { try { map.removeOverLay(label); } catch (e) {} label = null; }
-      if (track.length >= 2) {
-        polyline = new T.Polyline(track.map((p) => new T.LngLat(p.lng, p.lat)), { color: "#00d4d8", weight: 5, opacity: 0.88 });
-        map.addOverLay(polyline);
-      }
-      if (latest) {
-        setAddressText("地址解析中...");
-        const ll = new T.LngLat(latest.lng, latest.lat);
-        marker = new T.Marker(ll); map.addOverLay(marker);
-        label = new T.Label({ text: "GPS 最新点位", position: ll, offset: new T.Point(12, -18) });
-        map.addOverLay(label);
-        const infoHtml =
-          "<div style='line-height:1.6;min-width:190px;'>" +
-          "<div><strong>device_id：</strong>" + esc(latestItem && latestItem.device_id) + "</div>" +
-          "<div><strong>纬度：</strong>" + esc(latest.lat) + "</div>" +
-          "<div><strong>经度：</strong>" + esc(latest.lng) + "</div>" +
-          "<div><strong>定位时间：</strong>" + esc(latestItem && latestItem.timestamp) + "</div>" +
-          "<div><strong>速度：</strong>" + esc(latestItem && latestItem.speed) + "</div>" +
-          "</div>";
-        if (window.T && T.InfoWindow) map.openInfoWindow(new T.InfoWindow(infoHtml, { offset: new T.Point(0, -24) }), ll);
-        map.centerAndZoom(ll, 15);
-        const addr = await reverseGeocode(latest.lat, latest.lng);
-        if (addr) setAddressText(addr);
-      } else if (track.length) {
-        map.centerAndZoom(new T.LngLat(track[track.length - 1].lng, track[track.length - 1].lat), 15);
-        setAddressText("地址解析中/暂无详细地址");
-      } else {
-        setAddressText("地址解析中/暂无详细地址");
+    function fmtShort(t) {
+      if (!t) return "";
+      try {
+        return new Date(t).toLocaleString("zh-CN", { hour12: false });
+      } catch (e) {
+        return String(t);
       }
     }
-    ensureSdk().then(function () {
-      initMap();
-      window.hwGpsMapBridge = {
-        updateFromGpsData: function (latestItem, historyItems) {
-          draw(latestItem, historyItems);
-        },
+    function parseRow(r) {
+      if (!r) return null;
+      if (typeof r === "string") {
+        var p = r.split(/\s*,\s*/);
+        if (p.length < 2) return null;
+        var lat = parseFloat(p[0]);
+        var lng = parseFloat(p[1]);
+        if (!isFinite(lat) || !isFinite(lng)) return null;
+        return { lat: lat, lng: lng };
+      }
+      if (r.lat == null || r.lng == null) return null;
+      var a = parseFloat(r.lat);
+      var b = parseFloat(r.lng);
+      if (!isFinite(a) || !isFinite(b)) return null;
+      return { lat: a, lng: b };
+    }
+    function loadScript() {
+      if (document.getElementById("hwTdtApiScript")) return;
+      var key = tdtKey();
+      var s = document.createElement("script");
+      s.id = "hwTdtApiScript";
+      s.src = "https://api.tianditu.gov.cn/api?v4.0&tk=" + encodeURIComponent(key);
+      s.onload = function () {
+        window.__hwTdtReady = true;
       };
-    }).catch(function () {});
+      s.onerror = function () {
+        window.__hwTdtReady = Promise.reject(new Error("天地图脚本加载失败"));
+      };
+      document.head.appendChild(s);
+    }
+    function initMap() {
+      if (map || !window.T) return;
+      map = new window.T.Map(mapEl);
+      map.centerAndZoom(new window.T.LngLat(116.397428, 39.90923), 12);
+      map.addControl(new window.T.Control.Zoom());
+    }
+    function fitPoints(points) {
+      if (!map || !points.length) return;
+      if (points.length === 1) {
+        map.centerAndZoom(points[0], 16);
+        return;
+      }
+      var lngs = points.map(function (p) {
+        return p.getLng();
+      });
+      var lats = points.map(function (p) {
+        return p.getLat();
+      });
+      var minLng = Math.min.apply(null, lngs);
+      var maxLng = Math.max.apply(null, lngs);
+      var minLat = Math.min.apply(null, lats);
+      var maxLat = Math.max.apply(null, lats);
+      var c = new window.T.LngLat((minLng + maxLng) / 2, (minLat + maxLat) / 2);
+      var span = Math.max(maxLng - minLng, maxLat - minLat, 0.002);
+      var zoom = span > 0.4 ? 9 : span > 0.1 ? 11 : span > 0.02 ? 13 : span > 0.005 ? 15 : 16;
+      map.centerAndZoom(c, zoom);
+    }
+    function polyline(points) {
+      var line = new window.T.Polyline(points, { color: "#4c8dff", weight: 3, opacity: 0.9 });
+      map.addOverLay(line);
+    }
+    function markers(points, records) {
+      points.forEach(function (p, i) {
+        var rec = records[i] || {};
+        var label = "第 " + (i + 1) + " 点";
+        if (rec.t) label += " · " + fmtShort(rec.t);
+        var m = new window.T.Marker(p, { title: label });
+        map.addOverLay(m);
+      });
+    }
+    function clearOverlays() {
+      if (mk) {
+        map.removeOverLay(mk);
+        mk = null;
+      }
+      var layers = map.getLayers();
+      layers.forEach(function (l) {
+        if (l instanceof window.T.Polyline || l instanceof window.T.Marker) map.removeOverLay(l);
+      });
+    }
+    function drawMap(rows) {
+      if (!map || !window.T) return;
+      clearOverlays();
+      var pts = [];
+      var valid = [];
+      rows.forEach(function (r) {
+        var p = parseRow(r);
+        if (!p) return;
+        pts.push(new window.T.LngLat(p.lng, p.lat));
+        valid.push(r);
+      });
+      if (!pts.length) return;
+      if (pts.length >= 2) polyline(pts);
+      markers(pts, valid);
+      if (pts.length > 0) {
+        mk = new window.T.Marker(pts[pts.length - 1], { title: "最新点位" });
+        map.addOverLay(mk);
+      }
+      fitPoints(pts);
+    }
+    function rowToPoint(tr) {
+      if (!tr || !tr.cells || tr.cells.length < 3) return null;
+      var pair = String(tr.cells[2].innerText || "").split(/\s*,\s*/);
+      if (pair.length < 2) return null;
+      return {
+        lat: pair[0],
+        lng: pair[1],
+        t: tr.cells[1] ? tr.cells[1].innerText : "",
+        device_id: tr.cells[3] ? tr.cells[3].innerText : "",
+      };
+    }
+    function showLatestPointOnMap() {
+      if (!wrap.classList.contains("d-none")) return;
+      wrap.classList.remove("d-none");
+      var ready = window.__hwTdtReady && typeof window.__hwTdtReady.then === "function" ? window.__hwTdtReady : Promise.resolve();
+      ready
+        .then(function () {
+          initMap();
+          if (!map) return;
+          var first = tbody && tbody.rows && tbody.rows[0];
+          if (!first) return;
+          var p = parseRow(rowToPoint(first));
+          if (!p) return;
+          drawMap([p]);
+          map.centerAndZoom(new window.T.LngLat(p.lng, p.lat), 16);
+        })
+        .catch(function () {
+          wrap.classList.add("d-none");
+        });
+    }
+    if (tbody) {
+      new MutationObserver(function () {
+        if (!map || wrap.classList.contains("d-none")) return;
+        drawMap(
+          Array.prototype.slice.call(tbody.rows, 0)
+            .map(rowToPoint)
+            .filter(function (r) {
+              return r;
+            })
+        );
+      }).observe(tbody, { childList: true });
+    }
+    btnMap.addEventListener("click", showLatestPointOnMap);
+    loadScript();
   })();
 </script>
 {% endif %}

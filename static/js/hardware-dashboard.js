@@ -40,15 +40,14 @@
     bleZones = [];
   }
 
-  /** ECharts 浅色主题色（教师页走蓝灰，其他角色保留青色） */
-  const isTeacherTheme = root.classList.contains("hw-teacher-theme");
+  /** ECharts 图表配色：品牌蓝 + 风险语义色，角色不再切换整套色板 */
   const COL = {
-    cyan: isTeacherTheme ? "#5b9bd5" : "#00d4d8",
-    cyanLight: isTeacherTheme ? "#7eb2e1" : "#4ecdc4",
-    red: "#e63946",
-    orange: "#f4a261",
-    text: isTeacherTheme ? "#64809a" : "#5c7a7a",
-    split: isTeacherTheme ? "#d9e6f5" : "#e0f2f0",
+    cyan: "#1668ff",
+    cyanLight: "#4c8dff",
+    red: "#c62828",
+    orange: "#b45309",
+    text: "#4c5f7c",
+    split: "#e4eaf4",
   };
 
   let pollTimer = null;
@@ -184,9 +183,58 @@
     if (cards.smoke_alarm) parts.push("烟雾浓度达到告警阈值");
     if (cards.temp_anomaly) parts.push("温度异常");
     if (cards.humidity_anomaly) parts.push("湿度异常");
-    if (camAbn) parts.push("摄像头 AI 判异");
+    if (camAbn) parts.push("视频研判异常");
     if (voiceAbn) parts.push("异常声音告警");
     return { anyNew, parts };
+  }
+
+  /** 总览统计条：先总量，再风险，最后来源终端 */
+  function renderHwSummary(data) {
+    const c = data.cards || {};
+    const fields = [c.temperature, c.humidity, c.smoke_ppm, c.ir_present, c.heart_rate, c.spo2];
+    const online = fields.filter((v) => v !== null && v !== undefined && v !== "").length;
+    let abnormal = 0;
+    if (c.smoke_alarm) abnormal += 1;
+    if (c.temp_anomaly) abnormal += 1;
+    if (c.humidity_anomaly) abnormal += 1;
+    if (c.heart_anomaly) abnormal += 1;
+    if (c.camera_ai && c.camera_ai.abnormal) abnormal += 1;
+    if (c.voice && c.voice.abnormal_sound) abnormal += 1;
+
+    const setVal = (id, text) => {
+      const n = el(id);
+      if (n) n.textContent = text;
+    };
+    setVal("hwStatOnline", String(online));
+    setVal("hwStatDevice", c.device_id || data.device_id || "未标识");
+
+    const fresh = el("hwStatFresh");
+    const timeEl = el("hwStatTime");
+    const iso = data.updated_at;
+    if (!iso) {
+      if (fresh) fresh.textContent = "等待上报";
+      setVal("hwStatTime", "—");
+    } else {
+      const d = new Date(iso);
+      const mins = isNaN(d.getTime()) ? null : Math.max(0, Math.round((Date.now() - d.getTime()) / 60000));
+      if (fresh) {
+        fresh.textContent = mins == null ? "已上报" : mins <= 1 ? "刚刚上报" : mins <= 30 ? "持续上报" : "上报中断";
+        const stat = fresh.closest(".pf-stat");
+        if (stat) {
+          stat.classList.remove("pf-stat--ok", "pf-stat--warn", "pf-stat--high");
+          stat.classList.add(mins != null && mins > 30 ? "pf-stat--warn" : "pf-stat--ok");
+        }
+      }
+      setVal("hwStatTime", fmtTime(iso).replace(/^\d{2}\/\d{2}\//, ""));
+    }
+
+    const anomaly = el("hwStatAnomaly");
+    if (anomaly) anomaly.textContent = String(abnormal);
+    const anomalyStat = anomaly && anomaly.closest(".pf-stat");
+    if (anomalyStat) {
+      anomalyStat.classList.remove("pf-stat--high", "pf-stat--ok");
+      anomalyStat.classList.add(abnormal ? "pf-stat--high" : "pf-stat--ok");
+    }
   }
 
   function renderKpis(data) {
@@ -194,6 +242,7 @@
     const th = data.thresholds || {};
     const has = data.has_data;
 
+    renderHwSummary(data);
     el("hwUpdatedAt").textContent = "更新：" + fmtTime(data.updated_at);
     el("hwEmpty").classList.toggle("d-none", has);
 
@@ -367,11 +416,18 @@
     const aVoiceText = el("aiBarVoiceText");
     const aCrowdCount = el("aiBarCrowdCount");
     const aCrowdLevel = el("aiBarCrowdLevel");
-    if (aCamStatus) aCamStatus.textContent = (cam.status || "—") + (cam.abnormal ? "（异常）" : "");
+    const CAM_CN = { ok: "运行正常", online: "在线", normal: "正常", idle: "空闲", offline: "离线", error: "接入异常", abnormal: "画面异常" };
+    const CROWD_CN = { normal: "正常", low: "稀疏", medium: "偏密", high: "拥挤", crowded: "拥挤" };
+    const cnText = (v, map) => {
+      const raw = v == null ? "" : String(v).trim();
+      if (!raw || raw === "—") return "—";
+      return map[raw.toLowerCase()] || raw;
+    };
+    if (aCamStatus) aCamStatus.textContent = cnText(cam.status, CAM_CN) + (cam.abnormal ? "（异常）" : "");
     if (aCamDetail) aCamDetail.textContent = cam.detail || "—";
     if (aVoiceText) aVoiceText.textContent = vo.text || "—";
     if (aCrowdCount) aCrowdCount.textContent = cr.people_count != null ? String(cr.people_count) : "—";
-    if (aCrowdLevel) aCrowdLevel.textContent = cr.crowded != null ? String(cr.crowded) : "—";
+    if (aCrowdLevel) aCrowdLevel.textContent = cnText(cr.crowded, CROWD_CN);
 
     const { anyNew, parts } = detectNewAnomaly(c);
     if (anyNew && parts.length) {
@@ -381,17 +437,33 @@
     applyGlowDemoIfNeeded();
   }
 
+  const EXT_STATUS_CN = {
+    pending: "待接入",
+    ok: "已接入",
+    online: "已接入",
+    active: "已启用",
+    disabled: "已停用",
+    error: "接入异常",
+  };
+  function extStatusText(s) {
+    const k = String(s || "").trim().toLowerCase();
+    if (!k) return "待接入";
+    return EXT_STATUS_CN[k] || String(s);
+  }
+
   function renderExtensions(data) {
     const box = el("hwExtensions");
     if (!box) return;
     const list = data.extensions || [];
+    const grp = el("hwGroupExt");
+    if (grp) grp.classList.toggle("d-none", !list.length);
     box.innerHTML = list
       .map(
         (x) => `
       <div class="hw-ext-item" data-ext-id="${escapeAttr(x.id)}">
         <p class="hw-ext-name">${escapeHtml(x.name)}</p>
         <p class="hw-ext-hint">${escapeHtml(x.hint || "")}</p>
-        <span class="hw-ext-badge">${escapeHtml(x.status || "pending")}</span>
+        <span class="pf-tag pf-tag--info">${escapeHtml(extStatusText(x.status))}</span>
       </div>`
       )
       .join("");
@@ -449,7 +521,7 @@
     if (metaCam) {
       metaCam.textContent = item
         ? `${item.device_id || "—"} · ${fmtTime(item.created_at)}${abnormal ? " · 判异" : ""}`
-        : "按 device_id 查询 · 状态 · 画面预览";
+        : "按终端编号查询 · 状态 · 画面预览";
     }
 
     if (url) {
@@ -475,7 +547,7 @@
     if (!id) {
       showCamMsg("");
       renderCamItem(null);
-      if (phCam) phCam.textContent = "请输入 device_id 后查询";
+      if (phCam) phCam.textContent = "请输入终端编号后查询";
       return;
     }
     try {
@@ -485,13 +557,13 @@
       if (!res || !res.ok) {
         showCamMsg((res && res.message) || "摄像头查询失败");
         renderCamItem(null);
-        if (phCam) phCam.textContent = "查询失败：请检查 device_id 或权限";
+        if (phCam) phCam.textContent = "查询失败：请检查终端编号或权限";
         return;
       }
       const item = res.data && res.data.item ? res.data.item : null;
       if (!item) {
         renderCamItem(null);
-        if (phCam) phCam.textContent = "暂无该 device_id 的摄像头上报数据";
+        if (phCam) phCam.textContent = "暂无该终端编号的摄像头上报数据";
         return;
       }
       renderCamItem(item);
@@ -526,7 +598,7 @@
       .map((it) => {
         const txt = escapeHtml(it.text || "");
         const ct = escapeHtml(fmtTime(it.created_at || ""));
-        return `<li><div class="text-break">${txt}</div><div class="text-muted" style="font-size:.72rem;">${ct}</div></li>`;
+        return `<li class="pf-cell-main"><span class="pf-cell-body text-break">${txt}</span><span class="pf-cell-sub">${ct}</span></li>`;
       })
       .join("");
   }
@@ -580,8 +652,8 @@
       renderVoiceHistoryList("hwVoiceAbnormalList", []);
       const boxN = el("hwVoiceNormalList");
       const boxA = el("hwVoiceAbnormalList");
-      if (boxN) boxN.innerHTML = '<li class="text-muted">请先填写并保存 device_id</li>';
-      if (boxA) boxA.innerHTML = '<li class="text-muted">请先填写并保存 device_id</li>';
+      if (boxN) boxN.innerHTML = '<li class="text-muted">请先填写并保存终端编号</li>';
+      if (boxA) boxA.innerHTML = '<li class="text-muted">请先填写并保存终端编号</li>';
       return;
     }
     const lim = Math.max(1, Math.min(100, parseInt((limEl && limEl.value) || "10", 10) || 10));
@@ -676,20 +748,17 @@
     const body = el("hwBleHistoryBody");
     if (!body) return;
     if (!Array.isArray(items) || !items.length) {
-      body.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">暂无历史记录</td></tr>';
+      body.innerHTML = '<tr><td colspan="4" class="text-muted py-3">尚未查询到入库记录</td></tr>';
       return;
     }
     body.innerHTML = items
       .map(
         (it) => `
           <tr>
-            <td class="ps-3">${it.id ?? ""}</td>
-            <td>${escapeHtml(it.device_id || "")}</td>
-            <td>${it.x ?? ""}</td>
-            <td>${it.y ?? ""}</td>
-            <td>${escapeHtml(it.zone_text || it.zone || "")}</td>
-            <td>${escapeHtml(it.timestamp || "")}</td>
-            <td class="pe-3">${escapeHtml(it.create_time || "")}</td>
+            <td class="ps-3"><span class="pf-id">${escapeHtml(it.device_id || "未标识")}</span></td>
+            <td class="pf-cell-sub">${window.PF ? window.PF.time(it.create_time || it.timestamp) : escapeHtml(it.create_time || it.timestamp || "—")}</td>
+            <td class="pf-cell-main">${escapeHtml(it.zone_text || it.zone || "未分区")}</td>
+            <td class="pe-3"><span class="pf-num">${it.x ?? "—"}</span> , <span class="pf-num">${it.y ?? "—"}</span></td>
           </tr>`
       )
       .join("");
@@ -700,7 +769,7 @@
     const limRaw = (el("hwBleLimit") && el("hwBleLimit").value || "100").trim();
     const lim = Math.max(1, Math.min(5000, parseInt(limRaw, 10) || 100));
     if (!did) {
-      showBleMsg("请先输入 device_id", "warning");
+      showBleMsg("请先输入终端编号", "warning");
       return;
     }
     hideBleMsg();
@@ -726,8 +795,7 @@
     let bleTimer = null;
     const updateAutoBtn = () => {
       autoBtn.textContent = bleTimer ? "自动刷新：开（5s）" : "自动刷新：关";
-      autoBtn.classList.toggle("btn-outline-primary", !bleTimer);
-      autoBtn.classList.toggle("btn-success", !!bleTimer);
+      autoBtn.classList.toggle("pf-btn--primary", !!bleTimer);
     };
     queryBtn.addEventListener("click", () => loadBleData());
     didInput.addEventListener("keydown", (e) => {
@@ -783,21 +851,18 @@
     const body = el("hwGpsHistoryBody");
     if (!body) return;
     if (!Array.isArray(items) || !items.length) {
-      body.innerHTML = '<tr><td colspan="8" class="text-center text-muted py-3">暂无历史记录</td></tr>';
+      body.innerHTML = '<tr><td colspan="5" class="text-muted py-3">尚未查询到轨迹记录</td></tr>';
       return;
     }
     body.innerHTML = items
       .map(
-        (it) => `
+        (it, i) => `
           <tr>
-            <td class="ps-3">${it.id ?? ""}</td>
-            <td>${escapeHtml(it.device_id || "")}</td>
-            <td>${it.latitude ?? ""}</td>
-            <td>${it.longitude ?? ""}</td>
-            <td>${it.altitude ?? ""}</td>
-            <td>${it.speed ?? ""}</td>
-            <td>${escapeHtml(it.timestamp || "")}</td>
-            <td class="pe-3">${escapeHtml(it.create_time || "")}</td>
+            <td class="ps-3"><span class="pf-num">${i + 1}</span></td>
+            <td class="pf-cell-sub">${window.PF ? window.PF.time(it.create_time || it.timestamp) : escapeHtml(it.create_time || it.timestamp || "—")}</td>
+            <td class="pf-num">${it.latitude ?? "—"} , ${it.longitude ?? "—"}</td>
+            <td><span class="pf-id">${escapeHtml(it.device_id || "未标识")}</span></td>
+            <td class="pe-3"><span class="pf-cell-main">速度 ${it.speed != null ? Number(it.speed).toFixed(1) : "—"} 米/秒</span><span class="pf-cell-sub">海拔 ${it.altitude != null ? Number(it.altitude).toFixed(0) : "—"} 米</span></td>
           </tr>`
       )
       .join("");
@@ -808,7 +873,7 @@
     const limRaw = (el("hwGpsLimit") && el("hwGpsLimit").value || "100").trim();
     const lim = Math.max(1, Math.min(5000, parseInt(limRaw, 10) || 100));
     if (!did) {
-      showGpsMsg("请先输入 device_id", "warning");
+      showGpsMsg("请先输入终端编号", "warning");
       return;
     }
     hideGpsMsg();
@@ -825,7 +890,7 @@
         window.hwGpsMapBridge.updateFromGpsData(latestItem, historyItems || []);
       }
     } catch (e) {
-      showGpsMsg(e.message || "GPS 查询失败", "danger");
+      showGpsMsg(e.message || "卫星定位查询失败", "danger");
     }
   }
 
@@ -837,8 +902,7 @@
     let gpsTimer = null;
     const updateAutoBtn = () => {
       autoBtn.textContent = gpsTimer ? "自动刷新：开（5s）" : "自动刷新：关";
-      autoBtn.classList.toggle("btn-outline-primary", !gpsTimer);
-      autoBtn.classList.toggle("btn-success", !!gpsTimer);
+      autoBtn.classList.toggle("pf-btn--primary", !!gpsTimer);
     };
     queryBtn.addEventListener("click", () => loadGpsData());
     didInput.addEventListener("keydown", (e) => {
@@ -864,8 +928,7 @@
     ["today", "7d", "30d"].forEach((k) => {
       const b = document.querySelector(`.hw-btn-range[data-range='${k}']`);
       if (!b) return;
-      b.classList.toggle("btn-primary", k === hrRange);
-      b.classList.toggle("btn-outline-primary", k !== hrRange);
+      b.classList.toggle("pf-btn--primary", k === hrRange);
     });
   }
 
@@ -889,7 +952,7 @@
       if (t && hr != null) {
         hrData.push({
           value: [t, hr],
-          itemStyle: { color: abn ? COL.red : "#4ECDC4" },
+          itemStyle: { color: abn ? COL.red : "#4c8dff" },
         });
       }
       if (t && sp != null) {
@@ -904,7 +967,7 @@
     if (hrEl && typeof echarts !== "undefined") {
       if (!charts.heart) charts.heart = echarts.init(hrEl);
       charts.heart.setOption({
-        color: ["#4ECDC4"],
+        color: ["#4c8dff"],
         tooltip: {
           trigger: "axis",
           axisPointer: { type: "line" },
@@ -912,7 +975,7 @@
             const p = (params && params[0]) || {};
             const v = p.value || [];
             const t = v[0] ? fmtTime(v[0]) : "—";
-            const hr = v[1] != null ? `${Math.round(v[1])} bpm` : "—";
+            const hr = v[1] != null ? `${Math.round(v[1])} 次/分` : "—";
             return `${t}<br/>心率：<strong>${hr}</strong>`;
           },
         },
@@ -933,12 +996,12 @@
             showSymbol: true,
             symbolSize: 6,
             data: hrData.length ? hrData : [[new Date().toISOString(), null]],
-            lineStyle: { width: 2, color: "#4ECDC4" },
-            areaStyle: { opacity: 0.08, color: "#4ECDC4" },
+            lineStyle: { width: 2, color: "#4c8dff" },
+            areaStyle: { opacity: 0.08, color: "#4c8dff" },
             markLine: {
               silent: true,
               symbol: "none",
-              lineStyle: { color: "rgba(120, 130, 150, 0.55)", type: "dashed" },
+              lineStyle: { color: "rgba(138, 155, 180, 0.55)", type: "dashed" },
               label: { color: COL.text },
               data: [{ yAxis: 60 }, { yAxis: 100 }],
             },
@@ -985,7 +1048,7 @@
             markLine: {
               silent: true,
               symbol: "none",
-              lineStyle: { color: "rgba(120, 130, 150, 0.55)", type: "dashed" },
+              lineStyle: { color: "rgba(138, 155, 180, 0.55)", type: "dashed" },
               label: { color: COL.text },
               data: [{ yAxis: 95 }],
             },
@@ -1185,7 +1248,7 @@
             orient: "horizontal",
             left: "center",
             bottom: 0,
-            inRange: { color: ["#e0f7fa", "#00d4d8", "#c62828"] },
+            inRange: { color: ["#eef4ff", "#0b57e0", "#c62828"] },
           },
           series: [
             {
@@ -1200,7 +1263,9 @@
       }
     }
 
-    if (!charts.ring) charts.ring = echarts.init(el("chartRing"));
+    const ringEl = el("chartRing");
+    if (!ringEl || typeof echarts === "undefined") return;
+    if (!charts.ring) charts.ring = echarts.init(ringEl);
     charts.ring.setOption({
       tooltip: { trigger: "item" },
       legend: { bottom: 0, textStyle: { color: COL.text } },
@@ -1579,8 +1644,7 @@
   function setCamAutoUi(on) {
     if (!camAutoBtn) return;
     camAutoBtn.textContent = "自动刷新：" + (on ? "开" : "关");
-    camAutoBtn.classList.toggle("btn-outline-primary", !on);
-    camAutoBtn.classList.toggle("hw-btn-primary", on);
+    camAutoBtn.classList.toggle("pf-btn--primary", on);
   }
   let camAutoOn = String(localStorage.getItem(CAM_AUTO_LS) || "0") === "1";
   setCamAutoUi(camAutoOn);

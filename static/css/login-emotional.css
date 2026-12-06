@@ -32,7 +32,7 @@
   flex: 1 1 52%;
   min-height: 38vh;
   overflow: hidden;
-  background-color: #dce8e0;
+  background-color: #eef4ff;
   --login-bg-pos: center 42%;
   --login-bg-size: cover;
 }

@@ -1,46 +1,111 @@
 {% extends "base.html" %}
-{% block title %}学生自助 · 校园安全智能监测平台{% endblock %}
-
+{% block title %}学生自助服务{% endblock %}
 {% block content %}
-<div class="settings-page px-1 px-md-0">
-  <h1 class="h4 fw-bold mb-2 text-stat-title">学生自助</h1>
-  <p class="text-muted small mb-4">个人基础信息、一键求助（仅学生）。心理倾诉请用侧栏「学生倾诉室」独立页面。</p>
+<div class="pf-stat-strip">
+  <div class="pf-stat pf-stat--lead">
+    <div class="pf-stat-k"><svg class="i"><use href="#ic-user"/></svg>我的身份</div>
+    <div class="pf-stat-v" id="ssStatRole">—</div>
+    <div class="pf-stat-note">当前登录账号的角色</div>
+  </div>
+  <div class="pf-stat">
+    <div class="pf-stat-k"><svg class="i"><use href="#ic-sos"/></svg>我的求助</div>
+    <div class="pf-stat-v"><b class="pf-num" id="ssStatHelp">0</b><span>次</span></div>
+    <div class="pf-stat-note">已发起的紧急求助</div>
+  </div>
+  <div class="pf-stat">
+    <div class="pf-stat-k"><svg class="i"><use href="#ic-chat"/></svg>我的倾诉</div>
+    <div class="pf-stat-v"><b class="pf-num" id="ssStatVent">0</b><span>条</span></div>
+    <div class="pf-stat-note">倾诉室已提交记录</div>
+  </div>
+  <div class="pf-stat">
+    <div class="pf-stat-k"><svg class="i"><use href="#ic-watch"/></svg>最近求助</div>
+    <div class="pf-stat-v" id="ssStatLast">—</div>
+    <div class="pf-stat-note">未发起时显示短横线</div>
+  </div>
+</div>
 
-  <div class="row g-3">
-    <div class="col-12 col-lg-4">
-      <div class="card card-soft border-0 shadow-sm rounded-4 h-100">
-        <div class="card-body">
-          <h2 class="h6 fw-bold mb-2">我的健康与位置</h2>
-          <p class="small text-muted mb-3">仅本人可见：心率/血氧 + 蓝牙/户外定位（仅展示大致位置）。</p>
-          <a class="btn btn-sm btn-outline-primary rounded-pill px-3" href="{{ url_for('student_health_location_page') }}">进入查看</a>
-        </div>
+<div class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">一键紧急求助</h2>
+    <span class="pf-panel-note">遇到危险或强烈不适时立即发起，值班教师与安保同步收到</span>
+  </div>
+  <div class="pf-panel-body">
+    <label class="form-label" for="ssHelpText">现在的情况</label>
+    <textarea class="form-control" id="ssHelpText" name="message" rows="3"
+              placeholder="例如：在实验楼走廊摔倒，需要老师帮助"></textarea>
+    <div class="pf-inbox-line mt-2">
+      <div>
+        <div class="pf-cell-main">求助内容直接进入紧急事件台账</div>
+        <div class="pf-cell-sub">仅值班教师与安保可查看并处置，老师会尽快响应。</div>
+        <div class="pf-cell-sub text-danger d-none" id="ssHelpWarn"></div>
+        <div class="pf-cell-sub text-success d-none" id="ssHelpResult"></div>
       </div>
+      <button type="button" class="pf-btn pf-btn--warn" id="ssHelpBtn">立即求助</button>
     </div>
-    <div class="col-12 col-lg-4">
-      <div class="card card-soft border-0 shadow-sm rounded-4 h-100">
-        <div class="card-body">
-          <h2 class="h6 fw-bold mb-2">个人基础信息</h2>
-          <p class="small mb-1"><span class="text-muted">账号：</span><strong id="stuMeName">—</strong></p>
-          <p class="small mb-1"><span class="text-muted">显示名：</span><strong id="stuMeDisplay">—</strong></p>
-          <p class="small mb-0"><span class="text-muted">角色：</span><strong id="stuMeRole">—</strong></p>
-        </div>
-      </div>
+  </div>
+</div>
+
+<div class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">我的基础信息</h2>
+    <span class="pf-panel-note">来自账号中心，需要修改请联系班主任</span>
+    <div class="pf-panel-tools">
+      <button type="button" class="pf-btn" id="ssProfileBtn">
+        <svg class="i"><use href="#ic-refresh"/></svg>刷新
+      </button>
     </div>
-    <div class="col-12 col-lg-4">
-      <div class="card card-soft border-0 shadow-sm rounded-4 h-100">
-        <div class="card-body">
-          <h2 class="h6 fw-bold mb-2">一键求助</h2>
-          <select id="stuHelpReason" class="form-select form-select-sm mb-2">
-            <option value="身体不适">身体不适</option>
-            <option value="冲突事件">冲突事件</option>
-            <option value="迷路求助">迷路求助</option>
-            <option value="其它">其它</option>
-          </select>
-          <textarea id="stuHelpDetail" class="form-control form-control-sm mb-2" rows="3" placeholder="可选：补充说明"></textarea>
-          <button type="button" class="btn btn-sm btn-primary rounded-pill px-3" id="stuHelpBtn">提交求助</button>
-          <div id="stuHelpMsg" class="small text-muted mt-2"></div>
-        </div>
+  </div>
+  <div class="pf-panel-body">
+    <div class="pf-inbox-line">
+      <div>
+        <div class="pf-cell-main">登录账号</div>
+        <div class="pf-cell-sub">用于登录平台与绑定手环</div>
       </div>
+      <span class="pf-id" id="meUsername">—</span>
+    </div>
+    <div class="pf-inbox-line">
+      <div>
+        <div class="pf-cell-main">姓名</div>
+        <div class="pf-cell-sub">展示在求助与预警记录中</div>
+      </div>
+      <span class="pf-cell-main" id="meDisplayName">—</span>
+    </div>
+    <div class="pf-inbox-line">
+      <div>
+        <div class="pf-cell-main">身份角色</div>
+        <div class="pf-cell-sub">决定可使用的自助功能范围</div>
+      </div>
+      <span class="pf-tag pf-tag--info" id="meRole">—</span>
+    </div>
+  </div>
+</div>
+
+<div class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">常用自助入口</h2>
+    <span class="pf-panel-note">按使用频率排序</span>
+  </div>
+  <div class="pf-panel-body">
+    <div class="pf-inbox-line">
+      <div>
+        <div class="pf-cell-main">匿名倾诉室</div>
+        <div class="pf-cell-sub">写下心情，自动获得安抚建议与风险研判</div>
+      </div>
+      <a class="pf-act" href="{{ url_for('student_vent_room_page') }}">进入</a>
+    </div>
+    <div class="pf-inbox-line">
+      <div>
+        <div class="pf-cell-main">我的健康与位置</div>
+        <div class="pf-cell-sub">查看心率血氧趋势与室内外位置记录</div>
+      </div>
+      <a class="pf-act" href="{{ url_for('student_health_location_page') }}">进入</a>
+    </div>
+    <div class="pf-inbox-line">
+      <div>
+        <div class="pf-cell-main">一键紧急报警</div>
+        <div class="pf-cell-sub">附带定位快照，并保留我的求助历史</div>
+      </div>
+      <a class="pf-act pf-act--warn" href="{{ url_for('student_emergency_alarm_page') }}">进入</a>
     </div>
   </div>
 </div>
@@ -48,36 +113,93 @@
 
 {% block scripts %}
 <script>
-(function () {
-  async function api(url, opts) {
-    const r = await fetch(url, { credentials: "same-origin", headers: { "Content-Type": "application/json" }, ...(opts || {}) });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok || d.ok === false) throw new Error(d.message || "请求失败");
-    return d;
-  }
-  function setText(id, v) {
-    const n = document.getElementById(id);
-    if (n) n.textContent = v == null || v === "" ? "—" : String(v);
-  }
-  api("/api/me/profile").then((d) => {
-    const x = d.data || {};
-    setText("stuMeName", x.username);
-    setText("stuMeDisplay", x.display_name);
-    setText("stuMeRole", x.role_label || x.role);
-  }).catch(() => {});
+(function() {
+  const ROLE_CN = { admin: "管理员", teacher: "教师", security: "安保", student: "学生" };
 
-  document.getElementById("stuHelpBtn")?.addEventListener("click", async () => {
-    const reason = document.getElementById("stuHelpReason")?.value || "";
-    const detail = document.getElementById("stuHelpDetail")?.value || "";
-    const msg = document.getElementById("stuHelpMsg");
+  function setVal(id, v) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = (v === null || v === undefined || v === "") ? "—" : v;
+  }
+
+  async function loadProfile() {
     try {
-      const d = await api("/api/student/help", { method: "POST", body: JSON.stringify({ reason, detail }) });
-      if (msg) msg.textContent = d.message || "已提交";
-    } catch (e) {
-      if (msg) msg.textContent = e.message || "提交失败";
-    }
-  });
+      const r = await fetch("/api/me/profile", { credentials: "same-origin" });
+      const d = await r.json();
+      const u = (d && (d.user || d.data)) || {};
+      const role = u.role || "";
+      const roleCn = u.role_label || ROLE_CN[role] || role || "—";
+      setVal("meUsername", u.username || u.display_name || "—");
+      setVal("meDisplayName", u.display_name || u.username || "—");
+      const roleEl = document.getElementById("meRole");
+      if (roleEl) roleEl.textContent = roleCn;
+      setVal("ssStatRole", roleCn);
+    } catch (e) { /* 静默失败 */ }
+  }
 
+  async function loadCounters() {
+    const T = (v) => (window.PF ? window.PF.time(v) : String(v || "").replace("T", " ").slice(0, 16));
+    try {
+      const r = await fetch("/api/student/emergency_alarm/mine?limit=100", { credentials: "same-origin" });
+      const d = await r.json();
+      const items = (d && d.items) || [];
+      setVal("ssStatHelp", items.length);
+      const last = items.length ? (items[0].created_at || items[0].ts || "") : "";
+      setVal("ssStatLast", last ? T(last) : "—");
+    } catch (e) { /* 静默失败 */ }
+    try {
+      const r = await fetch("/api/student/vent-room/history?limit=100", { credentials: "same-origin" });
+      const d = await r.json();
+      setVal("ssStatVent", ((d && d.items) || []).length);
+    } catch (e) { /* 静默失败 */ }
+  }
+
+  async function submitHelp() {
+    const warn = document.getElementById("ssHelpWarn");
+    const res = document.getElementById("ssHelpResult");
+    const text = (document.getElementById("ssHelpText").value || "").trim();
+    warn.classList.add("d-none");
+    res.classList.add("d-none");
+    if (text.length < 2) {
+      warn.textContent = "请用几个字说明现在发生了什么。";
+      warn.classList.remove("d-none");
+      return;
+    }
+    const btn = document.getElementById("ssHelpBtn");
+    btn.disabled = true;
+    try {
+      const r = await fetch("/api/student/emergency_alarm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        credentials: "same-origin",
+        body: JSON.stringify({ message: text }),
+      });
+      const d = await r.json();
+      if (!d.ok) {
+        warn.textContent = d.message || "提交失败";
+        warn.classList.remove("d-none");
+      } else {
+        res.textContent = "已发起紧急求助，请留在原地等待老师或安保到场。";
+        res.classList.remove("d-none");
+        document.getElementById("ssHelpText").value = "";
+        loadCounters();
+      }
+    } catch (e) {
+      warn.textContent = "提交异常";
+      warn.classList.remove("d-none");
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", () => {
+    loadProfile();
+    loadCounters();
+    document.getElementById("ssProfileBtn").addEventListener("click", () => {
+      loadProfile();
+      loadCounters();
+    });
+    document.getElementById("ssHelpBtn").addEventListener("click", submitHelp);
+  });
 })();
 </script>
 {% endblock %}

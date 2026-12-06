@@ -1,79 +1,99 @@
 {% extends "base.html" %}
-{% block title %}GPS 定位 · 校园安全智能监测平台{% endblock %}
+{% block title %}卫星定位 · 校园安全智能监测平台{% endblock %}
 
 {% block content %}
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-  <div>
-    <h2 class="h4 fw-bold text-stat-title mb-1">GPS 定位展示</h2>
-    <p class="text-muted mb-0">平台展示硬件端上传的经纬度信息（支持高度、速度）。</p>
-  </div>
-</div>
+<div id="gps-page">
 
-<div class="card card-soft border-0 shadow-sm mb-3">
-  <div class="card-body">
-    <div class="row g-2 align-items-end">
-      <div class="col-12 col-md-5">
-        <label for="gps-device-id" class="form-label small text-muted mb-1">设备编号 device_id</label>
-        <input id="gps-device-id" class="form-control app-form-touch" placeholder="例如：gps-001" />
-      </div>
-      <div class="col-6 col-md-2">
-        <label for="gps-limit" class="form-label small text-muted mb-1">历史条数</label>
-        <input id="gps-limit" type="number" class="form-control app-form-touch" min="1" max="5000" value="100" />
-      </div>
-      <div class="col-6 col-md-5 d-flex gap-2">
-        <button id="gps-query-btn" type="button" class="btn btn-primary app-touch-btn flex-grow-1">查询</button>
-        <button id="gps-auto-btn" type="button" class="btn btn-outline-primary app-touch-btn flex-grow-1">自动刷新：关</button>
-      </div>
+  <div class="pf-stat-strip">
+    <div class="pf-stat pf-stat--lead">
+      <span class="pf-stat-k"><svg class="i"><use href="#ic-pin"/></svg>定位设备</span>
+      <strong class="pf-stat-v"><span class="pf-id" id="gps-latest-device">—</span></strong>
+      <span class="pf-stat-note">定位时间 <span id="gps-latest-ts">—</span></span>
+    </div>
+    <div class="pf-stat pf-stat--ok">
+      <span class="pf-stat-k"><svg class="i"><use href="#ic-radar"/></svg>纬度（北纬）</span>
+      <strong class="pf-stat-v"><span class="pf-num" id="gps-latest-latitude">—</span></strong>
+      <span class="pf-stat-note">经度（东经）<span class="pf-num" id="gps-latest-longitude">—</span></span>
+    </div>
+    <div class="pf-stat">
+      <span class="pf-stat-k"><svg class="i"><use href="#ic-gauge"/></svg>移动速度</span>
+      <strong class="pf-stat-v"><span id="gps-latest-speed">—</span><em>米/秒</em></strong>
+      <span class="pf-stat-note">海拔 <span class="pf-num" id="gps-latest-altitude">—</span> 米</span>
+    </div>
+    <div class="pf-stat">
+      <span class="pf-stat-k"><svg class="i"><use href="#ic-history"/></svg>回溯条数</span>
+      <strong class="pf-stat-v"><span id="gps-count">—</span><em>点</em></strong>
+      <span class="pf-stat-note">入库时间 <span id="gps-latest-ct">—</span></span>
     </div>
   </div>
-</div>
 
-<div id="gps-msg" class="alert alert-info d-none py-2"></div>
+  <div id="gps-msg" class="alert alert-info py-2 mb-0 d-none"></div>
 
-<div class="row g-3">
-  <div class="col-12 col-lg-4">
-    <div class="card card-soft border-0 shadow-sm h-100">
-      <div class="card-header border-0 bg-transparent fw-semibold">最新位置</div>
-      <div class="card-body">
-        <div class="small text-muted mb-2">按设备独立查询，互不覆盖</div>
-        <ul class="list-group list-group-flush">
-          <li class="list-group-item px-0 d-flex justify-content-between"><span class="text-muted">device_id</span><strong id="gps-latest-device">—</strong></li>
-          <li class="list-group-item px-0 d-flex justify-content-between"><span class="text-muted">纬度 latitude</span><strong id="gps-latest-latitude">—</strong></li>
-          <li class="list-group-item px-0 d-flex justify-content-between"><span class="text-muted">经度 longitude</span><strong id="gps-latest-longitude">—</strong></li>
-          <li class="list-group-item px-0 d-flex justify-content-between"><span class="text-muted">海拔 altitude</span><strong id="gps-latest-altitude">—</strong></li>
-          <li class="list-group-item px-0 d-flex justify-content-between"><span class="text-muted">速度 speed</span><strong id="gps-latest-speed">—</strong></li>
-          <li class="list-group-item px-0 d-flex justify-content-between"><span class="text-muted">定位时间</span><strong id="gps-latest-ts">—</strong></li>
-          <li class="list-group-item px-0 d-flex justify-content-between"><span class="text-muted">入库时间</span><strong id="gps-latest-ct">—</strong></li>
-        </ul>
+  <section class="pf-panel">
+    <div class="pf-panel-head">
+      <div class="pf-panel-title"><svg class="i"><use href="#ic-chart"/></svg>定位轨迹<span class="pf-count" id="gps-history-count">待查询</span></div>
+      <div class="pf-panel-tools">
+        <a class="pf-btn" href="{{ url_for('ble_location_page') }}">室内定位</a>
       </div>
     </div>
-  </div>
-  <div class="col-12 col-lg-8">
-    <div class="card card-soft border-0 shadow-sm h-100">
-      <div class="card-header border-0 bg-transparent fw-semibold">历史轨迹（列表）</div>
-      <div class="card-body p-0">
-        <div class="table-responsive">
-          <table class="table align-middle mb-0">
-            <thead class="table-light">
-              <tr>
-                <th class="ps-3">#</th>
-                <th>device_id</th>
-                <th>latitude</th>
-                <th>longitude</th>
-                <th>altitude</th>
-                <th>speed</th>
-                <th>timestamp</th>
-                <th class="pe-3">create_time</th>
-              </tr>
-            </thead>
-            <tbody id="gps-history-body">
-              <tr><td colspan="8" class="text-center text-muted py-4">请输入 device_id 后查询</td></tr>
-            </tbody>
-          </table>
+    <div class="pf-filter">
+      <label class="pf-panel-note" for="gps-device-id">设备编号</label>
+      <input id="gps-device-id" class="form-control form-control-sm" placeholder="输入终端上报的设备编号" value="{% if current_role == 'student' %}{{ session['user']['username'] }}{% endif %}" style="max-width:220px">
+      <label class="pf-panel-note" for="gps-limit">回溯条数</label>
+      <input id="gps-limit" type="number" class="form-control form-control-sm" min="1" max="5000" value="100" style="width:100px">
+      <button id="gps-query-btn" type="button" class="pf-btn pf-btn--primary">查询轨迹</button>
+      <button id="gps-auto-btn" type="button" class="pf-btn">自动刷新：关</button>
+    </div>
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead>
+          <tr>
+            <th style="width:90px">序号</th>
+            <th>经纬度（度）</th>
+            <th>海拔（米）</th>
+            <th>速度（米/秒）</th>
+            <th>定位时间</th>
+            <th>入库时间</th>
+          </tr>
+        </thead>
+        <tbody id="gps-history-body">
+          <tr>
+            <td colspan="6">
+              <div class="pf-empty">请先填写设备编号后查询轨迹</div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="pf-panel">
+    <div class="pf-panel-head">
+      <div class="pf-panel-title"><svg class="i"><use href="#ic-clipboard"/></svg>定位口径</div>
+      <span class="pf-panel-note">平台只做归档与展示</span>
+    </div>
+    <div class="pf-panel-body">
+      <div class="pf-inbox-line">
+        <div>
+          <div class="pf-inbox-title">数据来源</div>
+          <div class="pf-inbox-desc">终端采集经纬度、海拔与速度后上报，平台不参与卫星解算与轨迹纠偏</div>
+        </div>
+        <span class="pf-tag pf-tag--info">硬件上报</span>
+      </div>
+      <div class="pf-inbox-line">
+        <div>
+          <div class="pf-inbox-title">有效字段</div>
+          <div class="pf-inbox-desc">设备编号、纬度、经度、海拔、速度、定位时间与入库时间；缺报字段显示为短横线</div>
+        </div>
+      </div>
+      <div class="pf-inbox-line">
+        <div>
+          <div class="pf-inbox-title">上报方式</div>
+          <div class="pf-inbox-desc">终端按设备编号上报定位结果，本页面按设备编号回溯最近轨迹，互不覆盖</div>
         </div>
       </div>
     </div>
-  </div>
+  </section>
 </div>
 {% endblock %}
 

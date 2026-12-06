@@ -5,39 +5,91 @@
 <style>
   .wearable-student-row { cursor: pointer; }
   .wearable-student-row:hover { background: #f7fbff; }
-  .wearable-student-name-risk { color: #d4380d; font-weight: 700; }
 </style>
 {% endblock %}
 {% block content %}
-<div class="mb-3 d-flex flex-wrap gap-2 align-items-center">
-  <a href="{{ url_for('hardware_dashboard') }}" class="btn btn-sm btn-outline-secondary rounded-pill">← 返回硬件监测主页</a>
-  <span class="small text-muted">管理员 · 可穿戴移动终端学生列表</span>
-</div>
 
-<div class="card card-soft border-0 shadow-sm">
-  <div class="card-body">
-    <div class="d-flex justify-content-between align-items-center mb-3">
-      <h2 class="h5 fw-bold mb-0">学生监测列表</h2>
-      <button type="button" id="wearableListRefreshBtn" class="btn btn-sm btn-outline-primary">刷新</button>
-    </div>
-    <p class="small text-muted mb-3">点击学生条目进入二级详情，查看该学生实时心率、蓝牙与 GPS 监测信息。</p>
-    <div class="table-responsive border rounded-3 bg-white">
-      <table class="table table-sm mb-0 align-middle">
-        <thead class="table-light">
-          <tr>
-            <th class="ps-3">姓名</th>
-            <th>学号</th>
-            <th>状态摘要</th>
-            <th class="pe-3 text-end">操作</th>
-          </tr>
-        </thead>
-        <tbody id="wearableStudentListBody">
-          <tr><td colspan="4" class="text-center text-muted py-4">加载中...</td></tr>
-        </tbody>
-      </table>
-    </div>
+{# ——— 一、总览统计条 ——— #}
+<div class="pf-stat-strip mb-3">
+  <div class="pf-stat pf-stat--lead">
+    <span class="pf-stat-k">在册学生终端</span>
+    <span class="pf-stat-v"><b class="pf-num" id="wearableStatTotal">—</b><span>人</span></span>
+  </div>
+  <div class="pf-stat pf-stat--ok">
+    <span class="pf-stat-k">体征正常</span>
+    <span class="pf-stat-v"><b class="pf-num" id="wearableStatOk">—</b><span>人</span></span>
+  </div>
+  <div class="pf-stat pf-stat--high">
+    <span class="pf-stat-k">需要关注</span>
+    <span class="pf-stat-v"><b class="pf-num" id="wearableStatRisk">—</b><span>人</span></span>
+  </div>
+  <div class="pf-stat">
+    <span class="pf-stat-k">数据同步</span>
+    <span class="pf-stat-v"><span id="wearableStatSync">等待加载</span></span>
   </div>
 </div>
+
+{# ——— 二、学生监测明细 ——— #}
+<section class="pf-panel">
+  <div class="pf-panel-head">
+    <h3 class="pf-panel-title">学生监测列表<span class="pf-count" id="wearableListCount">—</span></h3>
+    <span class="pf-panel-note">点击任意一行进入二级详情，查看该学生的心率、蓝牙与卫星定位</span>
+    <div class="pf-panel-tools">
+      <a href="{{ url_for('hardware_dashboard') }}" class="pf-btn">全量看板</a>
+      <a href="{{ url_for('hardware_admin_hub_page') }}" class="pf-btn">模块目录</a>
+      <button type="button" id="wearableListRefreshBtn" class="pf-btn pf-btn--primary">刷新</button>
+    </div>
+  </div>
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr>
+          <th scope="col">学生</th>
+          <th scope="col">终端状态</th>
+          <th scope="col">风险摘要</th>
+          <th scope="col" class="text-end text-nowrap">操作</th>
+        </tr>
+      </thead>
+      <tbody id="wearableStudentListBody">
+        <tr>
+          <td colspan="4" class="text-muted text-center py-4">正在读取学生终端数据</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{# ——— 三、判定口径：说明列表结论的来源 ——— #}
+<section class="pf-panel mt-3">
+  <div class="pf-panel-head">
+    <h3 class="pf-panel-title">判定口径</h3>
+    <span class="pf-panel-note">列表中的终端状态与风险摘要按下列规则汇总</span>
+  </div>
+  <div class="pf-panel-body">
+    <div class="row g-4">
+      <div class="col-12 col-lg-6">
+        <dl class="row gx-3 gy-1 mb-0 small align-items-center">
+          <dt class="col-5 text-muted fw-medium">心率正常区间</dt>
+          <dd class="col-7 mb-0 fw-semibold">60 – 100 次/分</dd>
+          <dt class="col-5 text-muted fw-medium">血氧参考下限</dt>
+          <dd class="col-7 mb-0 fw-semibold">95 %</dd>
+          <dt class="col-5 text-muted fw-medium">需要关注</dt>
+          <dd class="col-7 mb-0 fw-semibold">任一体征越限即标记</dd>
+        </dl>
+      </div>
+      <div class="col-12 col-lg-6">
+        <dl class="row gx-3 gy-1 mb-0 small align-items-center">
+          <dt class="col-5 text-muted fw-medium">室内定位</dt>
+          <dd class="col-7 mb-0 fw-semibold">按最新定位点判定所属区域</dd>
+          <dt class="col-5 text-muted fw-medium">室外定位</dt>
+          <dd class="col-7 mb-0 fw-semibold">按终端编号取最新有效坐标</dd>
+          <dt class="col-5 text-muted fw-medium">明细入口</dt>
+          <dd class="col-7 mb-0 fw-semibold">点击列表中任意一行进入二级详情</dd>
+        </dl>
+      </div>
+    </div>
+  </div>
+</section>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/hardware-admin-wearable.js') }}"></script>

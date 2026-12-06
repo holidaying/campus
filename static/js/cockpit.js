@@ -8,9 +8,9 @@
   const POLL_MS = 1000;
   const CAM_ROTATE_MS = 5000;
   const COL = {
-    primary: "#00d4d8",
-    text: "#5c6b7a",
-    split: "rgba(0, 212, 216, 0.12)",
+    primary: "#0b57e0",
+    text: "#4c5f7c",
+    split: "rgba(22, 104, 255, 0.10)",
   };
 
   let charts = {};

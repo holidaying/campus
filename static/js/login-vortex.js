@@ -84,7 +84,7 @@
     off.width = layout.w;
     off.height = layout.h;
     var octx = off.getContext("2d", { alpha: false });
-    octx.fillStyle = "#dce8e0";
+    octx.fillStyle = "#eef4ff";
     octx.fillRect(0, 0, layout.w, layout.h);
     octx.drawImage(img, layout.dx, layout.dy, layout.dw, layout.dh);
     srcBuffer = octx.getImageData(0, 0, layout.w, layout.h);

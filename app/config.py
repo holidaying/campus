@@ -11,6 +11,8 @@ class Config:
     llm_api_key: str = os.getenv("LLM_API_KEY", "")
     llm_base_url: str = os.getenv("LLM_BASE_URL", "https://api.openai.com/v1")
     llm_model: str = os.getenv("LLM_MODEL", "gpt-4o-mini")
+    # 天地图开放服务密钥（地图底图取图用；留空则地图区块不渲染底图，仅显示提示）
+    tdt_map_key: str = os.getenv("TDT_MAP_KEY", "").strip()
     # 可选：告警短信 Webhook（POST JSON：event_id, message, event_type, risk_level, location）
     sms_webhook_url: str = os.getenv("SMS_WEBHOOK_URL", "").strip()
     # —— 平台级 AI（豆包，仅组长后端配置；与硬件无关）——

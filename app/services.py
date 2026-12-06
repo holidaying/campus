@@ -482,10 +482,13 @@ def process_incoming_report(
     sms_cfg=None,
     notify_sms: bool = True,
     monitor_frame_b64: str | None = None,
+    event_override: dict | None = None,
 ):
     """
     硬件 JSON 完整处理：规则判定 + 12 项 AI 能力写入（解释/建议/归档/心理/多角色等）。
     返回与 /api/report 一致的摘要字典。
+    event_override：供三条监测线指定 event_type/risk_level/risk_score/priority_score/
+    alarm_reason/suggestion；为 None 时与原有行为完全一致。
     """
     report = normalize_report(payload)
     ingest_hardware_sidecars(db_path, payload, report)
@@ -507,8 +510,24 @@ def process_incoming_report(
         "location": report["location"],
         "people_count": report["people_count"],
     }
-    alarm_reason = ai_service.explain_alarm(base_event)
-    suggestion = ai_service.generate_suggestion(base_event)
+    if isinstance(event_override, dict):
+        # 三条监测线：由规则引擎直接给出事件类别与分级，仍走同一 AI 链路入库
+        if event_override.get("event_type"):
+            base_event["event_type"] = str(event_override["event_type"])
+        if event_override.get("risk_level"):
+            base_event["risk_level"] = str(event_override["risk_level"])
+        if event_override.get("risk_score") is not None:
+            base_event["risk_score"] = float(event_override["risk_score"])
+        if event_override.get("priority_score") is not None:
+            base_event["priority_score"] = float(event_override["priority_score"])
+        if event_override.get("people_count") is not None:
+            base_event["people_count"] = int(event_override["people_count"])
+    event_type = base_event["event_type"]
+    risk_level = base_event["risk_level"]
+    risk_score = float(base_event["risk_score"])
+    priority_score = float(base_event.get("priority_score") or round(risk_score * 100 + base_event["people_count"] * 0.8, 2))
+    alarm_reason = str((event_override or {}).get("alarm_reason") or "").strip() or ai_service.explain_alarm(base_event)
+    suggestion = str((event_override or {}).get("suggestion") or "").strip() or ai_service.generate_suggestion(base_event)
     archive = ai_service.archive_event(base_event)
     history = get_event_history_by_location(db_path, report["location"])
     psych = ai_service.psych_assess(history)
@@ -584,8 +603,27 @@ def query_events(db_path: str, filters: dict, page: int = 1, page_size: int = 12
     sql = f"SELECT * FROM events {where_clause} ORDER BY datetime(created_at) DESC, id DESC LIMIT ? OFFSET ?"
     cur.execute(sql, [*values, page_size, offset])
     rows = [dict_from_row(r) for r in cur.fetchall()]
+
+    # 统计口径与筛选条件一致但不受分页影响，供页面「先统计、再列表」使用
+    cur.execute(
+        f"""SELECT COUNT(*) AS total,
+                   SUM(CASE WHEN risk_level='high' THEN 1 ELSE 0 END) AS high,
+                   SUM(CASE WHEN status='open' THEN 1 ELSE 0 END) AS pending,
+                   SUM(CASE WHEN date(created_at)=date('now') THEN 1 ELSE 0 END) AS today,
+                   COUNT(DISTINCT NULLIF(TRIM(location),'')) AS areas
+            FROM events {where_clause}""",
+        values,
+    )
+    srow = cur.fetchone() or {}
+    stats = {
+        "total": int(srow["total"] or 0),
+        "high": int(srow["high"] or 0),
+        "pending": int(srow["pending"] or 0),
+        "today": int(srow["today"] or 0),
+        "areas": int(srow["areas"] or 0),
+    }
     conn.close()
-    return {"items": rows, "total": total, "page": page, "page_size": page_size}
+    return {"items": rows, "total": total, "page": page, "page_size": page_size, "stats": stats}
 
 
 def _monitor_type_scores(anomaly_type: str, confidence: float):

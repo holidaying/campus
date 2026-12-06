@@ -8,7 +8,7 @@ import argparse
 from app.ai_service import AIService
 from app.config import Config
 from app.database import init_db
-from app.mock_data import seed_demo_data
+from app.mock_data import seed_demo_data, seed_risk_monitor_data
 
 
 def main():
@@ -21,6 +21,9 @@ def main():
     ai = AIService(cfg)
     result = seed_demo_data(cfg.database_path, ai, clear_first=args.clear)
     print(result)
+    # 三条监测线（闸机 / 视频 / 音频）演示数据，幂等：已有学生主档则跳过
+    risk_monitor = seed_risk_monitor_data(cfg.database_path, ai)
+    print(risk_monitor)
 
 
 if __name__ == "__main__":

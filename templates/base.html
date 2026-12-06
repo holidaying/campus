@@ -7,47 +7,218 @@
   <!-- Bootstrap 5：全局栅格与组件 -->
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link href="{{ url_for('static', filename='css/style.css') }}" rel="stylesheet">
+  <!-- 科技蓝白视觉层覆写：必须在 style.css 之后 -->
+  <link href="{{ url_for('static', filename='css/theme.css') }}" rel="stylesheet">
+  <!-- 平台外壳层：深色科技导航 + 三级飞出菜单 + 与登录页同色系，必须最后引入 -->
+  <link href="{{ url_for('static', filename='css/platform.css') }}" rel="stylesheet">
   {% block head_extra %}{% endblock %}
 </head>
 <body class="app-body {{ (current_role or '') ~ '-page' if current_role else '' }}" data-role="{{ current_role or '' }}">
+  {# ===== 图标精灵：统一线性图标，供导航与顶栏 <use> 引用 ===== #}
+  <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+    <symbol id="ic-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="ic-gauge" viewBox="0 0 24 24"><path d="M3.5 18a9 9 0 1 1 17 0"/><path d="M12 14l4-4"/><circle cx="12" cy="14" r="1.4"/></symbol>
+    <symbol id="ic-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12l6.4-4.4"/></symbol>
+    <symbol id="ic-alert" viewBox="0 0 24 24"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+    <symbol id="ic-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+    <symbol id="ic-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.9 1.9M16.9 16.9l1.9 1.9M18.8 5.2l-1.9 1.9M7.1 16.9l-1.9 1.9"/></symbol>
+    <symbol id="ic-home" viewBox="0 0 24 24"><path d="M3 10.5L12 3l9 7.5V21H3z"/><path d="M9.5 21v-6h5v6"/></symbol>
+    <symbol id="ic-video" viewBox="0 0 24 24"><path d="M16 7H3a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M23 7l-5 4 5 4z"/></symbol>
+    <symbol id="ic-chart" viewBox="0 0 24 24"><path d="M2 20h20"/><path d="M5 20v-6M10 20V5M15 20v-9M20 20v-4"/></symbol>
+    <symbol id="ic-history" viewBox="0 0 24 24"><path d="M3 8V3h5"/><path d="M3.3 13A9 9 0 1 0 6 5.4L3 8"/><path d="M12 7.5V13l3.6 2"/></symbol>
+    <symbol id="ic-cpu" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2.5"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 1.5v2.5M15 1.5v2.5M9 20v2.5M15 20v2.5M1.5 9H4M1.5 15H4M20 9h2.5M20 15h2.5"/></symbol>
+    <symbol id="ic-sliders" viewBox="0 0 24 24"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3"/><path d="M1.5 14h5M9.5 8h5M17.5 16h5"/></symbol>
+    <symbol id="ic-bluetooth" viewBox="0 0 24 24"><path d="M7 7l10 10-5 4V3l5 4L7 17"/></symbol>
+    <symbol id="ic-pin" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13S3 17 3 10a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></symbol>
+    <symbol id="ic-heart" viewBox="0 0 24 24"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 1 0-7.8 7.8L12 21.2l8.8-8.8a5.5 5.5 0 0 0 0-7.8z"/></symbol>
+    <symbol id="ic-clipboard" viewBox="0 0 24 24"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></symbol>
+    <symbol id="ic-bell" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9z"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></symbol>
+    <symbol id="ic-watch" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 9.5V12l1.8 1.2"/><path d="M15.5 6.2L16 2.5H8l.5 3.7M8.5 17.8L8 21.5h8l-.5-3.7"/></symbol>
+    <symbol id="ic-temp" viewBox="0 0 24 24"><path d="M14 14.8V4a2 2 0 0 0-4 0v10.8a4 4 0 1 0 4 0z"/><path d="M12 9v5"/></symbol>
+    <symbol id="ic-smoke" viewBox="0 0 24 24"><path d="M18 16.5H7a4 4 0 0 1-.6-8A5.5 5.5 0 0 1 17.2 9.7 3.4 3.4 0 0 1 18 16.5z"/><path d="M9 20h.01M14 20h.01"/></symbol>
+    <symbol id="ic-infrared" viewBox="0 0 24 24"><path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.2 19.1 19.1"/></symbol>
+    <symbol id="ic-camera" viewBox="0 0 24 24"><rect x="2.5" y="6.5" width="13" height="11" rx="2"/><path d="M15.5 11l6-3.5v9l-6-3.5z"/><circle cx="8" cy="12" r="2.3"/></symbol>
+    <symbol id="ic-mic" viewBox="0 0 24 24"><rect x="9" y="2" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3.5"/></symbol>
+    <symbol id="ic-workbench" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.5"/><rect x="13.5" y="11" width="7.5" height="10" rx="1.5"/><rect x="3" y="15" width="7.5" height="6" rx="1.5"/></symbol>
+    <symbol id="ic-brain" viewBox="0 0 24 24"><path d="M9.5 3A3 3 0 0 0 6.6 6 3 3 0 0 0 4.8 11 3 3 0 0 0 6.6 18a3 3 0 0 0 2.9 3 2 2 0 0 0 2-2V5a2 2 0 0 0-2-2z"/><path d="M14.5 3A3 3 0 0 1 17.4 6 3 3 0 0 1 19.2 11 3 3 0 0 1 17.4 18a3 3 0 0 1-2.9 3 2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/></symbol>
+    <symbol id="ic-list" viewBox="0 0 24 24"><path d="M8.5 6H21M8.5 12H21M8.5 18H21"/><path d="M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></symbol>
+    <symbol id="ic-door" viewBox="0 0 24 24"><path d="M14 21V4a1 1 0 0 0-1-1H4a1 1 0 0 0-1 1v17"/><path d="M2 21h12"/><path d="M10.5 12h.01"/><path d="M17 8l4 4-4 4"/></symbol>
+    <symbol id="ic-solitude" viewBox="0 0 24 24"><circle cx="12" cy="7" r="4"/><path d="M5 21c0-3.9 3.1-7 7-7s7 3.1 7 7"/></symbol>
+    <symbol id="ic-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8.5 13h7M8.5 17h4"/></symbol>
+    <symbol id="ic-chat" viewBox="0 0 24 24"><path d="M21 11.5A8.4 8.4 0 0 1 12 20a9 9 0 0 1-3.9-.9L3 21l1.9-5A8.4 8.4 0 0 1 12 3a8.4 8.4 0 0 1 9 8.5z"/></symbol>
+    <symbol id="ic-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1"/></symbol>
+    <symbol id="ic-sos" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.2"/><path d="M12 7.5v5"/><path d="M12 16.4h.01"/></symbol>
+    <symbol id="ic-book" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></symbol>
+    <symbol id="ic-devices" viewBox="0 0 24 24"><rect x="2" y="3.5" width="13" height="10" rx="2"/><path d="M5.5 21h7M9 13.5V21"/><path d="M17.5 8.5H20a1 1 0 0 1 1 1v8a1 1 0 0 1-1 1h-2.5a1 1 0 0 1-1-1v-8a1 1 0 0 1 1-1z"/></symbol>
+    <symbol id="ic-key" viewBox="0 0 24 24"><circle cx="8" cy="16" r="4"/><path d="M10.9 13.1L21 3"/><path d="M16.5 7.5L19.5 10.5"/></symbol>
+    <symbol id="ic-scroll" viewBox="0 0 24 24"><path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M8.5 8h7M8.5 12h7M8.5 16h4"/></symbol>
+    <symbol id="ic-chevron" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+    <symbol id="ic-lock" viewBox="0 0 24 24"><rect x="3.5" y="11" width="17" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="ic-refresh" viewBox="0 0 24 24"><path d="M20.5 12a8.5 8.5 0 1 1-2.6-6.1"/><path d="M20.8 4.2v5h-5"/></symbol>
+    <symbol id="ic-download" viewBox="0 0 24 24"><path d="M12 3v11"/><path d="M7.5 10L12 14.5 16.5 10"/><path d="M4 20h16"/></symbol>
+  </svg>
+
   {% if session.get('user') %}
   <div class="sidebar-backdrop d-md-none" id="sidebarBackdrop" aria-hidden="true"></div>
 
+  {# ===== 导航树：三级结构 + 角色可见性（roles 必填，路由与原有页面完全一致）===== #}
+  {% set ALL = ['admin', 'teacher', 'security', 'student'] %}
+  {% set MGMT = ['admin', 'teacher', 'security'] %}
+  {% set STAFF = ['admin', 'teacher'] %}
+  {% set cur = request.path %}
+  {# 硬件模块详情页按角色走不同端点；学生不可见 #}
+  {% set hw_mod = 'hardware_admin_module_page' if current_role == 'admin' else 'hardware_teacher_module_page' %}
+
+  {% set NAV = [
+    {
+      'label': '态势总览', 'icon': 'gauge', 'roles': ALL, 'children': [
+        {'label': '系统概览', 'icon': 'home', 'desc': '当日态势与待办', 'href': url_for('home'), 'roles': ALL},
+        {'label': '实时监控', 'icon': 'video', 'desc': '1～4 路视频画面', 'href': url_for('monitor'), 'roles': ALL},
+        {'label': '统计分析', 'icon': 'chart', 'desc': '日报周报与趋势', 'href': url_for('statistics_page'), 'roles': ALL},
+        {'label': '历史数据', 'icon': 'history', 'desc': '按区间回溯查询', 'href': url_for('history_page'), 'roles': ['admin', 'security']}
+      ]
+    },
+    {
+      'label': '智能监测', 'icon': 'radar', 'roles': MGMT, 'children': [
+        {
+          'label': '硬件监测', 'icon': 'cpu', 'desc': '多源传感实时看板', 'href': url_for('hardware_dashboard'), 'roles': MGMT, 'children': [
+            {'label': '温湿度', 'icon': 'temp', 'href': url_for(hw_mod, module_key='temp_hum'), 'roles': STAFF},
+            {'label': '烟雾检测', 'icon': 'smoke', 'href': url_for(hw_mod, module_key='smoke'), 'roles': STAFF},
+            {'label': '红外检测', 'icon': 'infrared', 'href': url_for(hw_mod, module_key='infrared'), 'roles': STAFF},
+            {'label': '人员密度', 'icon': 'users', 'href': url_for(hw_mod, module_key='crowd'), 'roles': STAFF},
+            {'label': '摄像头', 'icon': 'camera', 'href': url_for(hw_mod, module_key='camera'), 'roles': STAFF},
+            {'label': '语音识别', 'icon': 'mic', 'href': url_for(hw_mod, module_key='voice'), 'roles': STAFF},
+            {'label': '心率监测', 'icon': 'heart', 'href': url_for(hw_mod, module_key='heart'), 'roles': STAFF},
+            {'label': '可穿戴终端', 'icon': 'watch', 'href': url_for('hardware_admin_wearable_page'), 'roles': ['admin']}
+          ]
+        },
+        {'label': '传感器面板', 'icon': 'sliders', 'desc': '统一面板视图', 'href': url_for('sensor_panels_page'), 'roles': MGMT},
+        {
+          'label': '定位监测', 'icon': 'pin', 'desc': '蓝牙 / 卫星定位', 'href': url_for('ble_location_page'), 'roles': MGMT, 'children': [
+            {'label': '蓝牙定位', 'icon': 'bluetooth', 'href': url_for('ble_location_page'), 'roles': MGMT},
+            {'label': '卫星定位', 'icon': 'pin', 'href': url_for('gps_location_page'), 'roles': MGMT}
+          ]
+        },
+        {
+          'label': '健康监护', 'icon': 'heart', 'desc': '体征采集与预警', 'href': url_for('health_page'), 'roles': STAFF, 'children': [
+            {'label': '健康总览', 'icon': 'heart', 'href': url_for('health_page'), 'roles': STAFF},
+            {'label': '测量记录', 'icon': 'clipboard', 'href': url_for('health_logs_page'), 'roles': STAFF},
+            {'label': '健康预警', 'icon': 'bell', 'href': url_for('health_alerts_page'), 'roles': STAFF}
+          ]
+        },
+        {'label': '历史档案', 'icon': 'history', 'desc': '分模块历史查询', 'href': url_for('history_admin_hub_page'), 'roles': ['admin', 'security']}
+      ]
+    },
+    {
+      'label': '预警处置', 'icon': 'alert', 'roles': MGMT, 'children': [
+        {'label': '管理员工作台', 'icon': 'workbench', 'desc': '告警分派与闭环', 'href': url_for('admin_alerts_page'), 'roles': ['admin'], 'base': '/admin/alerts'},
+        {'label': '学生智能研判', 'icon': 'brain', 'desc': '心理与风险辅助', 'href': url_for('admin_student_ai_page'), 'roles': ['admin']},
+        {'label': '告警管理', 'icon': 'list', 'desc': '事件检索与导出', 'href': url_for('events_page'), 'roles': ['admin', 'security'], 'base': '/events'},
+        {'label': '闸机未归', 'icon': 'door', 'desc': '通行名单比对', 'href': url_for('gate_absence_page'), 'roles': MGMT},
+        {'label': '区域独处', 'icon': 'solitude', 'desc': '视频行为识别', 'href': url_for('risk_solitude_page'), 'roles': STAFF},
+        {'label': '音频信号', 'icon': 'mic', 'desc': '异常声纹事件', 'href': url_for('risk_voice_page'), 'roles': STAFF},
+        {'label': '请假录入', 'icon': 'file', 'desc': '离校单与审批', 'href': url_for('leave_passes_page'), 'roles': STAFF}
+      ]
+    },
+    {
+      'label': '学生服务', 'icon': 'users', 'roles': ['student'], 'children': [
+        {'label': '学生倾诉室', 'icon': 'chat', 'desc': '匿名倾诉与回应', 'href': url_for('student_vent_room_page'), 'roles': ['student']},
+        {'label': '学生自助', 'icon': 'user', 'desc': '个人信息与申报', 'href': url_for('student_self_service_page'), 'roles': ['student']},
+        {'label': '我的健康与位置', 'icon': 'heart', 'desc': '体征与轨迹查询', 'href': url_for('student_health_location_page'), 'roles': ['student']},
+        {'label': '一键紧急报警', 'icon': 'sos', 'desc': '即时求助与定位', 'href': url_for('student_emergency_alarm_page'), 'roles': ['student']}
+      ]
+    },
+    {
+      'label': '系统与配置', 'icon': 'gear', 'roles': ALL, 'children': [
+        {'label': '校园安全知识库', 'icon': 'book', 'desc': '智能问答与检索', 'href': url_for('knowledge_page'), 'roles': ALL},
+        {'label': '系统设置', 'icon': 'gear', 'desc': '个人与平台偏好', 'href': url_for('settings_page'), 'roles': ALL},
+        {'label': '设备管理', 'icon': 'devices', 'desc': '终端注册与指令', 'href': url_for('admin_devices_page'), 'roles': ['admin']},
+        {'label': '用户与权限', 'icon': 'key', 'desc': '账号与模块授权', 'href': url_for('admin_users_page'), 'roles': ['admin']},
+        {'label': '告警规则', 'icon': 'bell', 'desc': '阈值与静音策略', 'href': url_for('admin_alerts_page') + '#rules', 'roles': ['admin']},
+        {'label': '审计日志', 'icon': 'scroll', 'desc': '操作与登录留痕', 'href': url_for('admin_audit_page'), 'roles': ['admin']}
+      ]
+    }
+  ] %}
+
   <aside class="app-sidebar" id="appSidebar" aria-label="主导航">
     <div class="app-sidebar-brand">
-      <span class="app-sidebar-brand-line1">校园安全</span>
-      <span class="app-sidebar-brand-line2">智能监测</span>
+      <span class="app-brand-mark"><svg class="i"><use href="#ic-shield"/></svg></span>
+      <span class="app-brand-text">
+        <span class="app-brand-line1">校园安全</span>
+        <span class="app-brand-line2">智能监测平台</span>
+      </span>
     </div>
-    <nav class="app-sidebar-nav flex-grow-1 py-2">
-      {# 主导航：系统概览 / 硬件监测(安保为人员密度监测) / 告警管理 / 系统设置 #}
-      <a class="app-sidebar-link{% if request.endpoint == 'home' %} is-active active{% endif %}" href="{{ url_for('home') }}">系统概览</a>
-      {% if current_role in ['teacher', 'security', 'admin'] %}
-      <a class="app-sidebar-link{% if request.endpoint == 'hardware_dashboard' %} is-active active{% endif %}" href="{{ url_for('hardware_dashboard') }}">{% if current_role == 'security' %}人员密度监测{% else %}硬件监测{% endif %}</a>
-      {% endif %}
-      {% if current_role in ['security', 'admin'] %}
-      <a class="app-sidebar-link{% if request.endpoint == 'history_page' %} is-active active{% endif %}" href="{{ url_for('history_page') }}">历史数据</a>
-      {% endif %}
-      {% if current_role == 'admin' %}
-      <a class="app-sidebar-link{% if request.endpoint == 'admin_alerts_page' %} is-active active{% endif %}" href="{{ url_for('admin_alerts_page') }}">管理员工作台</a>
-      <a class="app-sidebar-link{% if request.endpoint == 'admin_student_ai_page' %} is-active active{% endif %}" href="{{ url_for('admin_student_ai_page') }}">学生AI研判</a>
-      {% endif %}
-      {% if current_role in ['security', 'admin'] %}
-      <a class="app-sidebar-link{% if request.endpoint == 'events_page' %} is-active active{% endif %}" href="{{ url_for('events_page') }}">告警管理</a>
-      {% endif %}
-      <a class="app-sidebar-link{% if request.endpoint == 'settings_page' %} is-active active{% endif %}" href="{{ url_for('settings_page') }}">系统设置</a>
-      {% if current_role == 'student' %}
-      {% set vent_mods = (session.get('user') or {}).get('allowed_modules') or ['*'] %}
-      {% if vent_mods is not iterable or vent_mods is string %}
-      {% set vent_mods = ['*'] %}
-      {% endif %}
-      {% if '*' in vent_mods or 'vent_room' in vent_mods %}
-      <a class="app-sidebar-link{% if request.endpoint == 'student_vent_room_page' %} is-active active{% endif %}" href="{{ url_for('student_vent_room_page') }}">学生倾诉室</a>
-      {% endif %}
-      <a class="app-sidebar-link{% if request.endpoint == 'student_self_service_page' %} is-active active{% endif %}" href="{{ url_for('student_self_service_page') }}">学生自助</a>
-      <a class="app-sidebar-link{% if request.endpoint == 'student_health_location_page' %} is-active active{% endif %}" href="{{ url_for('student_health_location_page') }}">我的健康与位置</a>
-      <a class="app-sidebar-link{% if request.endpoint == 'student_emergency_alarm_page' %} is-active active{% endif %}" href="{{ url_for('student_emergency_alarm_page') }}">一键紧急报警</a>
-      {% endif %}
+
+    <nav class="app-sidebar-nav flex-grow-1" id="appSidebarNav">
+      <ul class="app-nav-root">
+        {% for g in NAV if current_role in g.roles %}
+          {% set _gi = namespace(hit=false) %}
+          {% for c in g.children if current_role in c.roles %}
+            {% if cur == c.href or (c.base and cur.startswith(c.base)) %}{% set _gi.hit = true %}{% endif %}
+            {% for gc in c.children or [] if current_role in gc.roles %}
+              {% if cur == gc.href %}{% set _gi.hit = true %}{% endif %}
+            {% endfor %}
+          {% endfor %}
+          <li class="app-nav-item{% if _gi.hit %} is-active{% endif %}" data-fly-root>
+            <a class="app-nav-link app-sidebar-link{% if _gi.hit %} is-active{% endif %}" href="{{ g.children[0].href if g.children else '#' }}"
+               aria-expanded="false"{% if _gi.hit %} aria-current="page"{% endif %}>
+              <span class="app-nav-ico"><svg class="i"><use href="#ic-{{ g.icon }}"/></svg></span>
+              <span class="app-nav-text">{{ g.label }}</span>
+              {% if g.children %}<svg class="app-nav-caret i"><use href="#ic-chevron"/></svg>{% endif %}
+            </a>
+
+            {% if g.children %}
+            <div class="app-flyout" data-flyout role="menu">
+              <div class="app-flyout-head">{{ g.label }}</div>
+              <ul class="app-flyout-list">
+                {% for c in g.children if current_role in c.roles %}
+                  {% set c_on = namespace(hit=false) %}
+                  {% if cur == c.href or (c.base and cur.startswith(c.base)) %}{% set c_on.hit = true %}{% endif %}
+                  {% for gc in c.children or [] if current_role in gc.roles %}
+                    {% if cur == gc.href %}{% set c_on.hit = true %}{% endif %}
+                  {% endfor %}
+                  <li class="app-flyout-item">
+                    <a class="app-flyout-link app-sidebar-link{% if c_on.hit %} is-active{% endif %}" href="{{ c.href }}" role="menuitem">
+                      <span class="app-nav-ico"><svg class="i"><use href="#ic-{{ c.icon }}"/></svg></span>
+                      <span class="app-nav-text">
+                        <span>{{ c.label }}</span>
+                        {% if c.desc %}<span class="app-flyout-desc">{{ c.desc }}</span>{% endif %}
+                      </span>
+                      {% if c.children %}<svg class="app-flyout-arrow i"><use href="#ic-chevron"/></svg>{% endif %}
+                    </a>
+
+                    {% if c.children %}
+                    {% set subs = [] %}
+                    {% for gc in c.children if current_role in gc.roles %}{% set _ = subs.append(gc) %}{% endfor %}
+                    {% if subs | length > 1 %}
+                    <div class="app-flyout app-flyout--sub" data-flyout role="menu">
+                      <div class="app-flyout-head">{{ c.label }}</div>
+                      <ul class="app-flyout-list">
+                        {% for gc in subs %}
+                        <li class="app-flyout-item">
+                          <a class="app-flyout-link app-sidebar-link{% if cur == gc.href %} is-active{% endif %}" href="{{ gc.href }}" role="menuitem">
+                            <span class="app-nav-ico"><svg class="i"><use href="#ic-{{ gc.icon }}"/></svg></span>
+                            <span class="app-nav-text">{{ gc.label }}</span>
+                          </a>
+                        </li>
+                        {% endfor %}
+                      </ul>
+                    </div>
+                    {% endif %}
+                    {% endif %}
+                  </li>
+                {% endfor %}
+              </ul>
+            </div>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ul>
     </nav>
+
+    <div class="app-sidebar-foot">
+      <span class="app-sidebar-foot-line"><svg class="i"><use href="#ic-lock"/></svg>数据本地存储 · 操作全程留痕</span>
+    </div>
   </aside>
 
   <div class="app-main-wrap">
@@ -55,14 +226,56 @@
       <button type="button" class="app-menu-btn d-md-none btn btn-light border-0 rounded-3 shadow-sm" id="sidebarToggle" aria-expanded="false" aria-controls="appSidebar" aria-label="打开或关闭导航菜单">
         <svg class="app-icon-menu" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
       </button>
-      <h1 class="app-topbar-title mb-0 text-truncate">校园安全智能监测</h1>
+      <h1 class="app-topbar-title mb-0 text-truncate">校园安全智能监测平台</h1>
       <div class="app-topbar-actions d-flex align-items-center gap-2 flex-shrink-0">
-        <span class="app-topbar-user text-muted small d-none d-sm-inline">{{ session['user']['username'] }} · {{ current_role_label }}</span>
-        <a class="btn btn-sm btn-primary rounded-pill px-3 app-topbar-logout" href="{{ url_for('logout') }}">退出</a>
+        <span class="app-topbar-tag d-none d-lg-inline-flex"><svg class="i" style="width:14px;height:14px"><use href="#ic-shield"/></svg>{{ current_role_label }}权限</span>
+        <span class="app-topbar-user d-none d-sm-inline-flex">
+          <span class="app-avatar">{{ (session['user']['username'] or 'U')[:1] | upper }}</span>
+          <span>{{ session['user']['display_name'] or session['user']['username'] }}</span>
+        </span>
+        <a class="btn btn-sm btn-primary rounded-pill px-3 app-topbar-logout" href="{{ url_for('logout') }}">退出登录</a>
       </div>
     </header>
 
-    <div class="app-main-inner">
+    {# ===== 统一页头：按导航层级生成「分组 › 模块 › 页面」，保证全站骨架一致（宏观→微观） ===== #}
+  {% set _ph = namespace(rows=[]) %}
+  {% for g in NAV %}
+    {% for c in g.children %}
+      {% if c.href %}{% set _ph.rows = _ph.rows + [{'href': c.href, 'group': g.label, 'label': c.label, 'desc': c.desc or '', 'sub': ''}] %}{% endif %}
+      {% for gc in c.children or [] %}
+        {% set _ph.rows = _ph.rows + [{'href': gc.href, 'group': g.label, 'label': c.label, 'desc': gc.desc or c.desc or '', 'sub': gc.label}] %}
+      {% endfor %}
+    {% endfor %}
+  {% endfor %}
+  {% set _hits = _ph.rows | selectattr('href', 'equalto', cur) | list %}
+  {% set _pg = _hits[-1] if _hits | length else None %}
+  {# 菜单外可达的下钻页（模块详情、枢纽页）按路径补同类页头 #}
+  {% set _HW = {'temp_hum':'温湿度','smoke':'烟雾检测','infrared':'红外检测','crowd':'人员密度','camera':'摄像头','voice':'语音识别','heart':'心率监测','wearable':'可穿戴终端','ld2450':'人体存在感知'} %}
+  {% if _pg is none %}
+    {% set _pt = cur.strip('/').split('/') %}
+    {% if _pt|length >= 3 and _pt[0] == 'hardware' and _pt[1] in ['admin','teacher'] %}
+      {% set _pg = {'group':'智能监测','label':'硬件监测','sub': _HW.get(_pt[2],'传感模块'), 'desc':'该模块的实时读数、判定口径与上报明细'} %}
+    {% elif _pt|length >= 3 and _pt[0] == 'history' %}
+      {% set _pg = {'group':'智能监测','label':'历史档案','sub': _HW.get(_pt[2],'传感模块'), 'desc':'按区间回溯该模块的历史上报与处置记录'} %}
+    {% elif cur == '/hardware/admin' %}
+      {% set _pg = {'group':'智能监测','label':'硬件监测','sub':'管理端总览','desc':'各传感模块入口与在册终端'} %}
+    {% elif cur == '/hardware/teacher' %}
+      {% set _pg = {'group':'智能监测','label':'硬件监测','sub':'教师端总览','desc':'与本人相关的传感模块与数据'} %}
+    {% elif _pt|length == 2 and _pt[0] == 'events' and _pt[1] is not none and _pt[1][:1].isdigit() %}
+      {% set _pg = {'group':'预警处置','label':'告警管理','sub':'事件详情','desc':'单条事件的完整上下文、处置过程与联动记录'} %}
+    {% endif %}
+  {% endif %}
+
+  <div class="app-main-inner">
+    {% if _pg %}
+    <div class="pf-page-head pf-page-head--auto">
+      <div>
+        <p class="pf-crumb">{{ _pg.group }} › {{ _pg.label }}{% if _pg.sub %} › {{ _pg.sub }}{% endif %}</p>
+        <h1 class="mb-1">{{ _pg.sub or _pg.label }}</h1>
+        {% if _pg.desc %}<p>{{ _pg.desc }}</p>{% endif %}
+      </div>
+    </div>
+    {% endif %}
       {% block content %}{% endblock %}
     </div>
   </div>
@@ -72,7 +285,9 @@
   <script src="https://cdn.jsdelivr.net/npm/echarts@5.5.0/dist/echarts.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   {% block vendor_scripts %}{% endblock %}
+  <script src="{{ url_for('static', filename='js/pf-list.js') }}"></script>
   <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/nav-flyout.js') }}"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

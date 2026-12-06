@@ -8,7 +8,7 @@
   async function fetchJson(url) {
     const res = await fetch(url, { credentials: "same-origin", cache: "no-store", headers: { Accept: "application/json" } });
     const data = await res.json().catch(() => ({}));
-    if (!res.ok || data.ok === false) throw new Error(data.message || ("HTTP " + res.status));
+    if (!res.ok || data.ok === false) throw new Error(data.message || ("服务返回 " + res.status));
     return data;
   }
 
@@ -36,7 +36,7 @@
     $("wearableDetailGpsSpeed").textContent = fmt(item && item.speed);
     $("wearableDetailGpsTime").textContent = fmt((item && item.timestamp) || (item && item.create_time));
     if (!ok) {
-      if (hint) hint.textContent = "未获取到该 device_id 的 GPS 数据，当前显示默认位置。";
+      if (hint) hint.textContent = "未获取到该终端编号的卫星定位数据，地图显示默认位置。";
     }
     // 更新地图点位（若无坐标，函数会提示并保持底图）
     updateWearableMapByGps(item || {}).catch(() => {});
@@ -70,9 +70,8 @@
     });
 
     const updateAutoBtn = () => {
-      autoBtn.textContent = _wearableGpsTimer ? "自动刷新：开（5s）" : "自动刷新：关";
-      autoBtn.classList.toggle("btn-outline-primary", !_wearableGpsTimer);
-      autoBtn.classList.toggle("btn-success", !!_wearableGpsTimer);
+      autoBtn.textContent = _wearableGpsTimer ? "自动刷新：已开启" : "自动刷新：已关闭";
+      autoBtn.classList.toggle("pf-btn--primary", !!_wearableGpsTimer);
     };
 
     queryBtn.addEventListener("click", () => {
@@ -129,20 +128,19 @@
     const body = $("wearableBleHistoryBody");
     if (!body) return;
     if (!Array.isArray(items) || !items.length) {
-      body.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-3">暂无历史记录</td></tr>';
+      body.innerHTML = '<tr><td colspan="5" class="text-center text-muted py-3">暂无历史定位记录</td></tr>';
       return;
     }
+    const pt = (v) => (v === null || v === undefined || v === "" ? "—" : window.PF ? window.PF.time(v) : String(v));
     body.innerHTML = items
       .map((it) => {
         return (
           "<tr>" +
-          '<td class="ps-3">' + fmt(it.id) + "</td>" +
-          "<td>" + fmt(it.device_id) + "</td>" +
-          "<td>" + fmt(it.x) + "</td>" +
-          "<td>" + fmt(it.y) + "</td>" +
-          "<td>" + fmt(it.zone_text || it.zone) + "</td>" +
-          "<td>" + fmt(it.timestamp) + "</td>" +
-          '<td class="pe-3">' + fmt(it.create_time) + "</td>" +
+          '<td class="ps-3"><span class="pf-id">' + fmt(it.device_id) + "</span></td>" +
+          '<td><span class="pf-num">' + fmt(it.x) + "</span> , <span class=\"pf-num\">" + fmt(it.y) + "</span></td>" +
+          '<td class="pf-cell-main">' + fmt(it.zone_text || it.zone) + "</td>" +
+          '<td class="pf-cell-sub">' + pt(it.create_time) + "</td>" +
+          '<td class="pe-3 pf-cell-sub">' + pt(it.timestamp) + "</td>" +
           "</tr>"
         );
       })
@@ -171,7 +169,7 @@
     } catch (e) {
       renderBleLatest(null, deviceId);
       const body = $("wearableBleHistoryBody");
-      if (body) body.innerHTML = '<tr><td colspan="7" class="text-center text-danger py-3">蓝牙数据加载失败</td></tr>';
+      if (body) body.innerHTML = '<tr><td colspan="5" class="text-center text-danger py-3">蓝牙定位数据加载失败</td></tr>';
     }
   }
 
@@ -181,9 +179,8 @@
     if (!queryBtn || !autoBtn) return;
 
     const updateAutoBtn = () => {
-      autoBtn.textContent = _wearableBleTimer ? "自动刷新：开（5s）" : "自动刷新：关";
-      autoBtn.classList.toggle("btn-outline-primary", !_wearableBleTimer);
-      autoBtn.classList.toggle("btn-success", !!_wearableBleTimer);
+      autoBtn.textContent = _wearableBleTimer ? "自动刷新：已开启" : "自动刷新：已关闭";
+      autoBtn.classList.toggle("pf-btn--primary", !!_wearableBleTimer);
     };
 
     queryBtn.addEventListener("click", () => {
@@ -221,10 +218,10 @@
     const hint = $("wearableDetailGpsHint");
     const p = toValidGpsPoint(gps && gps.latitude, gps && gps.longitude);
     if (!p) {
-      if (hint) hint.textContent = "未获取到该学生有效 GPS 坐标，当前显示默认位置。";
+      if (hint) hint.textContent = "未获取到该学生有效卫星定位坐标，当前显示默认位置。";
       return;
     }
-    if (hint) hint.textContent = "地图已定位到该学生最新 GPS 坐标。";
+    if (hint) hint.textContent = "地图已定位到该学生最新卫星定位坐标。";
     if (window.wearableGpsMapBridge && typeof window.wearableGpsMapBridge.updateFromGpsData === "function") {
       window.wearableGpsMapBridge.updateFromGpsData({
         device_id: gps && gps.device_id,
@@ -269,8 +266,7 @@
   function setRangeButtons(active) {
     ["today", "7d", "30d"].forEach((r) => {
       document.querySelectorAll(".hw-btn-range[data-range='" + r + "']").forEach((b) => {
-        b.classList.toggle("btn-primary", r === active);
-        b.classList.toggle("btn-outline-primary", r !== active);
+        b.classList.toggle("pf-btn--primary", r === active);
       });
     });
   }
@@ -281,21 +277,46 @@
     async function loadList() {
       try {
         const data = await fetchJson("/api/admin/wearable/students");
-        const items = Array.isArray(data.items) ? data.items : [];
+        const items = Array.isArray(data.items)
+          ? data.items
+          : Array.isArray(data.students)
+            ? data.students
+            : [];
+        const setStat = (id, v) => {
+          const n = $(id);
+          if (n) n.textContent = v;
+        };
         if (!items.length) {
-          body.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">暂无学生数据</td></tr>';
+          body.innerHTML = '<tr><td colspan="4" class="text-center text-muted py-4">暂无学生终端数据</td></tr>';
+          const c = document.getElementById("wearableListCount");
+          if (c) c.textContent = "0";
+          setStat("wearableStatTotal", "0");
+          setStat("wearableStatOk", "0");
+          setStat("wearableStatRisk", "0");
+          setStat("wearableStatSync", "已同步");
           return;
         }
+        let riskCount = 0;
+        items.forEach((it) => {
+          if (it && (it.has_risk || it.risk_summary)) riskCount += 1;
+        });
+        const countNode = document.getElementById("wearableListCount");
+        if (countNode) countNode.textContent = String(items.length);
+        setStat("wearableStatTotal", items.length);
+        setStat("wearableStatOk", items.length - riskCount);
+        setStat("wearableStatRisk", riskCount);
+        setStat("wearableStatSync", "已同步");
         body.innerHTML = items
           .map((it) => {
-            const nameClass = it.has_risk ? "wearable-student-name-risk" : "";
-            const risk = it.has_risk ? (it.risk_reasons || []).join(" / ") : "正常";
+            const risky = !!(it.has_risk || it.risk_summary);
+            const risk = risky ? fmt((it.risk_reasons || []).join(" · ") || it.risk_summary) : "无异常上报";
             return (
-              '<tr class="wearable-student-row" data-id="' + it.id + '">' +
-              '<td class="ps-3"><span class="' + nameClass + '">' + fmt(it.name) + "</span></td>" +
-              "<td>" + fmt(it.student_no) + "</td>" +
-              "<td>" + fmt(risk) + "</td>" +
-              '<td class="pe-3 text-end"><a class="btn btn-sm btn-outline-primary" href="/hardware/admin/wearable/' + it.id + '">查看详情</a></td>' +
+              '<tr class="wearable-student-row align-middle' + (risky ? " pf-row--high" : "") + '" data-id="' + it.id + '">' +
+              '<td class="ps-3"><span class="pf-cell-main">' + fmt(it.name || it.display_name || "未命名") +
+              '</span><span class="pf-cell-sub">' + fmt(it.student_no || it.username) + "</span></td>" +
+              '<td><span class="pf-tag pf-tag--' + (risky ? "high" : "ok") + '">' + (risky ? "需要关注" : "体征正常") + "</span></td>" +
+              '<td><span class="pf-cell-sub">' + fmt(risk) + "</span></td>" +
+              '<td class="pe-3 text-end"><span class="pf-act-group"><a class="pf-act" href="/hardware/admin/wearable/' + it.id + '">查看详情</a></span></td>' +
               "</tr>"
             );
           })
@@ -335,7 +356,7 @@
         const isToday = String(range || "").toLowerCase() === "today";
         if (isToday && !pts.length) {
           hintEl.textContent =
-            "「今日」仅包含服务器当天 0 点起至当前时间的采样。若左侧「采样时间」不是今天，曲线会为空，请点击「近7天」查看；或让采集端上报的 timestamp 与服务器日期一致。";
+            "「今日」仅包含服务器当天 0 点起至当前时间的采样。若左侧「采样时间」不是今天，曲线会为空，请点击「近7天」查看；或让采集端上报的采集时间与服务器日期一致。";
           hintEl.classList.remove("d-none");
         } else {
           hintEl.textContent = "";
@@ -361,22 +382,30 @@
 
     async function loadDetail() {
       const data = await fetchJson("/api/admin/wearable/students/" + encodeURIComponent(String(sid)) + "/detail");
-      const d = (data && data.data) || {};
+      const d = (data && (data.data || data)) || {};
       const heart = d.heart || {};
       const ble = d.ble || {};
       const gps = d.gps || {};
       // 供“查询定位/自动刷新”按钮使用
       try { currentBleDid = String(ble.device_id || "").trim(); } catch (e) { currentBleDid = ""; }
       const gpsDidFromApi = String(gps.device_id || "").trim();
-      $("wearableDetailName").textContent = fmt((d.student || {}).name);
-      $("wearableDetailStudentNo").textContent = fmt((d.student || {}).student_no);
+      const stu = d.student || {};
+      $("wearableDetailName").textContent = fmt(stu.name || stu.display_name || stu.username || "未命名学生");
+      $("wearableDetailStudentNo").textContent = fmt(stu.student_no || stu.username || "未编学号");
 
       $("wearableDetailHeartRate").textContent = fmt(heart.heart_rate);
       $("wearableDetailSpo2").textContent = fmt(heart.spo2);
-      $("wearableDetailHeartStatus").textContent = heart.is_abnormal ? "状态：异常预警" : "状态：正常";
-      $("wearableDetailHeartStatus").classList.toggle("text-danger", !!heart.is_abnormal);
+      const heartStatusEl = $("wearableDetailHeartStatus");
+      if (heartStatusEl) {
+        heartStatusEl.textContent = heart.is_abnormal ? "异常预警" : "正常";
+        heartStatusEl.className = "pf-tag pf-tag--" + (heart.is_abnormal ? "high" : "ok");
+      }
       $("wearableDetailHeartTime").textContent = fmt(heart.measured_at);
-      $("wearableDetailHeartHint").textContent = heart.alert_message ? String(heart.alert_message) : "按阈值自动监测，异常会在列表标红。";
+      if (heart.is_abnormal && heart.alert_message) {
+        $("wearableDetailHeartHint").textContent = String(heart.alert_message);
+      } else {
+        $("wearableDetailHeartHint").textContent = "按阈值自动监测，异常学生会在列表置顶标红。";
+      }
 
       $("wearableDetailBleStatus").textContent = fmt(ble.status_text);
       $("wearableDetailBleStatus").classList.toggle("text-danger", !!ble.is_abnormal);

@@ -1,30 +1,58 @@
 {% extends "base.html" %}
 {% block content %}
 <div class="home-page-root {% if current_role == 'teacher' %}teacher-home-theme{% elif current_role == 'security' %}security-home-theme{% endif %}">
+<div class="pf-page-head">
+  <div>
+    <h1 class="mb-1">{% if current_role == 'teacher' %}教师工作台{% elif current_role == 'security' %}安保处置台{% elif current_role == 'student' %}我的安全主页{% else %}系统运行概览{% endif %}</h1>
+    <p>{% if current_role == 'student' %}当日个人安全状态、求助入口与知情提醒。{% else %}先看总量与待办，再进入明细处置；数据按当前角色范围呈现。{% endif %}</p>
+  </div>
+</div>
+<div class="pf-stat-strip pf-stat-strip--hero mb-3 home-stat-row home-pc-stat-row">
+  <div class="pf-stat pf-stat--lead">
+    <span class="pf-stat-k">当前综合风险</span>
+    <strong class="pf-stat-v"><span id="overall-risk-text">—</span></strong>
+    <span class="pf-stat-note" id="overall-risk-hint">根据未关闭告警综合判定</span>
+  </div>
+  <div class="pf-stat">
+    <span class="pf-stat-k">事件总数</span>
+    <strong class="pf-stat-v"><span id="summary-total">0</span></strong>
+    <span class="pf-stat-note">含历史已归档</span>
+  </div>
+  <div class="pf-stat pf-stat--warn">
+    <span class="pf-stat-k">待处理告警</span>
+    <strong class="pf-stat-v"><span id="summary-open">0</span></strong>
+    <span class="pf-stat-note">需跟进处置</span>
+  </div>
+  <div class="pf-stat pf-stat--ok">
+    <span class="pf-stat-k">已闭环事件</span>
+    <strong class="pf-stat-v"><span id="summary-closed">0</span></strong>
+    <span class="pf-stat-note" id="summary-close-rate">事件总数 − 待处理</span>
+  </div>
+</div>
 {% if current_role == 'teacher' %}
 <div class="card card-soft border-0 shadow-sm mb-3 teacher-alert-card">
   <div class="card-header home-pc-aside-head border-0 d-flex justify-content-between align-items-center">
-    <span>异常预警提醒（粗略位置）</span>
-    <div class="d-flex gap-2">
-      <button type="button" class="btn btn-sm btn-outline-primary rounded-3" id="teacher-alert-refresh">刷新提醒</button>
-      <button type="button" class="btn btn-sm btn-outline-primary rounded-3" id="teacher-alert-mark-all">全部已查看</button>
+    <div class="pf-panel-title">异常预警提醒<span class="pf-panel-note">仅展示粗略位置</span></div>
+    <div class="pf-panel-tools">
+      <button type="button" class="pf-btn" id="teacher-alert-refresh">刷新提醒</button>
+      <button type="button" class="pf-btn" id="teacher-alert-mark-all">全部已查看</button>
     </div>
   </div>
   <div class="card-body p-3">
-    <div class="row g-2 mb-3" id="teacher-report-summary">
-      <div class="col-6 col-md-3"><div class="rounded-3 border bg-white p-2 small">总上报：<strong id="teacher-report-total">0</strong></div></div>
-      <div class="col-6 col-md-3"><div class="rounded-3 border bg-white p-2 small">待处理：<strong id="teacher-report-pending">0</strong></div></div>
-      <div class="col-6 col-md-3"><div class="rounded-3 border bg-white p-2 small">处理中：<strong id="teacher-report-processing">0</strong></div></div>
-      <div class="col-6 col-md-3"><div class="rounded-3 border bg-white p-2 small">已完成：<strong id="teacher-report-done">0</strong></div></div>
+    <div class="pf-stat-strip" id="teacher-report-summary">
+      <div class="pf-stat pf-stat--lead"><span class="pf-stat-k">总上报</span><strong class="pf-stat-v" id="teacher-report-total">0</strong><span class="pf-stat-note">全部记录</span></div>
+      <div class="pf-stat pf-stat--warn"><span class="pf-stat-k">待处理</span><strong class="pf-stat-v" id="teacher-report-pending">0</strong><span class="pf-stat-note">需跟进</span></div>
+      <div class="pf-stat"><span class="pf-stat-k">处理中</span><strong class="pf-stat-v" id="teacher-report-processing">0</strong><span class="pf-stat-note">已分派</span></div>
+      <div class="pf-stat pf-stat--ok"><span class="pf-stat-k">已完成</span><strong class="pf-stat-v" id="teacher-report-done">0</strong><span class="pf-stat-note">已闭环</span></div>
     </div>
-    <div id="teacher-alert-list" class="small text-muted mb-3">正在加载提醒…</div>
+    <div id="teacher-alert-list" class="pf-inbox-line mb-3">正在加载提醒…</div>
     <div class="d-flex justify-content-end mb-3">
-      <button type="button" class="btn btn-sm btn-outline-primary rounded-3" id="teacher-report-toggle">查看我的上报记录</button>
+      <button type="button" class="pf-btn" id="teacher-report-toggle">查看我的上报记录</button>
     </div>
     <div id="teacher-report-list-wrap" class="d-none">
-      <div class="table-responsive rounded-3 border bg-white mb-3">
+      <div class="table-responsive mb-3">
         <table class="table table-sm align-middle mb-0">
-          <thead class="table-light">
+          <thead>
             <tr>
               <th class="ps-2">时间</th>
               <th>片区</th>
@@ -63,54 +91,25 @@
 {% if current_role == 'security' %}
 <div class="card card-soft border-0 shadow-sm mb-3 teacher-alert-card">
   <div class="card-header home-pc-aside-head border-0 d-flex justify-content-between align-items-center">
-    <span>异常预警提醒（安保联动）</span>
-    <div class="d-flex gap-2">
-      <button type="button" class="btn btn-sm btn-outline-primary rounded-3" id="security-alert-refresh">刷新提醒</button>
-      <button type="button" class="btn btn-sm btn-outline-primary rounded-3" id="security-alert-mark-all">全部已查看</button>
+    <div class="pf-panel-title">异常预警提醒<span class="pf-panel-note">安保联动处置</span></div>
+    <div class="pf-panel-tools">
+      <button type="button" class="pf-btn" id="security-alert-refresh">刷新提醒</button>
+      <button type="button" class="pf-btn" id="security-alert-mark-all">全部已查看</button>
     </div>
   </div>
   <div class="card-body p-3">
-    <div id="security-alert-list" class="small text-muted">正在加载安保提醒…</div>
+    <div id="security-alert-list" class="pf-inbox-line">正在加载安保提醒…</div>
   </div>
 </div>
 {% endif %}
-<div class="row g-4 mb-2 home-stat-row home-pc-stat-row">
-  <div class="col-12 col-lg-4">
-    <div class="card card-soft border-0 shadow-sm h-100 home-hero-card">
-      <div class="card-body p-4 p-lg-4">
-        <p class="text-muted small mb-2 fw-medium">当前综合风险</p>
-        <p id="overall-risk-text" class="display-4 fw-bold mb-2 lh-1">—</p>
-        <p id="overall-risk-hint" class="text-muted small mb-0">根据未关闭告警综合判定</p>
-      </div>
-    </div>
-  </div>
-  <div class="col-12 col-lg-4">
-    <div class="card card-soft border-0 shadow-sm h-100 home-stat-card">
-      <div class="card-body p-4 p-lg-4">
-        <p class="text-muted small mb-2 fw-medium">事件总数</p>
-        <p class="display-4 fw-bold text-dark mb-0 lh-1" id="summary-total">0</p>
-        <p class="text-muted small mt-3 mb-0">含历史已归档</p>
-      </div>
-    </div>
-  </div>
-  <div class="col-12 col-lg-4">
-    <div class="card card-soft border-0 shadow-sm h-100 home-stat-card">
-      <div class="card-body p-4 p-lg-4">
-        <p class="text-muted small mb-2 fw-medium">待处理告警</p>
-        <p class="display-4 fw-bold text-dark mb-0 lh-1" id="summary-open">0</p>
-        <p class="text-muted small mt-3 mb-0">需跟进处置</p>
-      </div>
-    </div>
-  </div>
-</div>
 
 {% if current_role == 'admin' %}
 <div class="card card-soft border-0 shadow-sm mb-3">
   <div class="card-header home-pc-aside-head border-0 d-flex flex-wrap justify-content-between align-items-center gap-2">
-    <span>管理员指令接收（收件箱）</span>
-    <div class="d-flex gap-2">
-      <button type="button" class="btn btn-sm btn-outline-primary rounded-3" id="admin-inbox-refresh">刷新</button>
-      <button type="button" class="btn btn-sm btn-outline-primary rounded-3" id="admin-inbox-mark-all">全部已查看</button>
+    <div class="pf-panel-title">管理员指令接收<span class="pf-panel-note">收件箱</span></div>
+    <div class="pf-panel-tools">
+      <button type="button" class="pf-btn" id="admin-inbox-refresh">刷新</button>
+      <button type="button" class="pf-btn" id="admin-inbox-mark-all">全部已查看</button>
     </div>
   </div>
   <div class="card-body p-3">
@@ -252,19 +251,19 @@
   <div class="home-pc-split">
     <div class="home-pc-split-main">
       {% if current_role in ['security', 'admin'] %}
-      <div class="home-alerts-section mb-4">
-        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3 home-alerts-toolbar">
-          <div>
-            <h2 class="h5 fw-semibold mb-1 text-home-alerts-title">最新告警</h2>
-            <p class="text-muted small mb-0">按时间倒序，最多展示 10 条</p>
+      <div class="pf-panel home-alerts-section mb-4">
+        <div class="pf-panel-head">
+          <div class="pf-panel-title">最新告警<span class="pf-count" id="home-alerts-count">—</span></div>
+          <div class="pf-panel-tools">
+            <span class="pf-panel-note">按时间倒序，最多展示 10 条</span>
+            <a href="{{ url_for('events_page') }}" class="pf-btn pf-btn--primary app-touch-btn">查看全部</a>
           </div>
-          <a href="{{ url_for('events_page') }}" class="btn btn-outline-primary rounded-pill px-4 app-touch-btn home-pc-btn-wide">查看全部</a>
         </div>
 
-        <div id="home-alerts-panel" class="card card-soft border-0 shadow-sm d-none">
+        <div id="home-alerts-panel" class="d-none">
           <div class="table-responsive home-alerts-table-wrap">
             <table class="table home-alerts-table home-alerts-rwd table-hover align-middle mb-0">
-              <thead class="home-alerts-thead">
+              <thead>
                 <tr>
                   <th class="th-risk">风险等级</th>
                   <th class="th-type">事件类型</th>
@@ -278,7 +277,7 @@
           </div>
         </div>
 
-        <p id="latest-empty" class="text-muted mb-0 py-5 text-center rounded-4 border bg-white d-none home-alerts-empty">暂无告警，系统运行平稳</p>
+        <p id="latest-empty" class="pf-empty mb-0 d-none home-alerts-empty">暂无告警，系统运行平稳</p>
       </div>
       {% else %}
       <div class="card card-soft border-0 shadow-sm mb-4">
@@ -301,7 +300,7 @@
       <div class="card card-soft border-0 shadow-sm home-pc-aside-card">
         <div class="card-header home-pc-aside-head border-0">TOP5 风险区域</div>
         <div class="card-body py-3">
-          <ol id="home-heat-top5" class="home-heat-top5-list mb-0 ps-3 small text-muted"></ol>
+          <ol id="home-heat-top5" class="home-heat-top5-list mb-0 ps-0 small text-muted"></ol>
         </div>
       </div>
     </aside>

@@ -354,6 +354,26 @@ def _migrate_schema(cur):
         # 多设备时序触发：时间窗与最小佐证数量
         ("multi_signal_window_min", "6"),
         ("multi_signal_min_count", "2"),
+        # —— 闸机线（G1 离校未归超时 / G2 非放行时段出校）——
+        # 离校未归超时阈值 T（分钟）：教学日 / 晚自习后 / 周末
+        ("gate_t_class", "60"),
+        ("gate_t_evening", "40"),
+        ("gate_t_weekend", "180"),
+        # 晚自习后时段起点（HH:MM），此时刻之后出校按 gate_t_evening 判定
+        ("gate_evening_start", "20:30"),
+        # 夜间时段：跨越此窗口仍未归按 L3 处理
+        ("gate_night_start", "22:00"),
+        ("gate_night_end", "06:30"),
+        # 非放行时段（禁出时段）：该区间内无请假条出校即触发 G2
+        ("gate_block_windows", "07:40-11:50,14:00-17:30"),
+        # —— 视频线（区域级观测流水 + 频次升级，不做跨镜识别）——
+        ("solitude_window_sec", "90"),
+        ("solitude_freq_n", "5"),
+        ("solitude_window_days", "7"),
+        ("solitude_sensitive_zones", "楼梯间死角,卫生间走廊,实验楼后侧,围墙死角,看台北侧,地下车库"),
+        # —— 音频线（V1 声学事件 / V2 文本信号）——
+        ("voice_v1_types", "尖叫,哭喊,争吵,摔打,长时间无响应"),
+        ("voice_v2_keywords", "不想活,活着没意思,想消失,割腕,撑不下去,没人理解我,都是我的错,逃离这里"),
     ]
     for k, v in defaults:
         cur.execute(
@@ -664,6 +684,144 @@ def _migrate_schema(cur):
         ("heart_rate", "ALTER TABLE sensor_env_samples ADD COLUMN heart_rate REAL"),
     ):
         _ensure_column("sensor_env_samples", col, ddl)
+
+    # ——— 三条监测线（闸机 / 视频 / 音频）P0 数据表 ———
+    # 学生主档：闸机卡号与请假条按 student_id 关联
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS students (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            student_no TEXT UNIQUE NOT NULL,
+            name TEXT NOT NULL DEFAULT '',
+            grade_class TEXT NOT NULL DEFAULT '',
+            guardian_phone TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    # 班主任-班级归属：教师只能看到/操作所负责班级学生的请假单（未分配即无可见范围）
+    # class_name 与 students.grade_class 同口径；一个班一名班主任，改派即覆盖
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS class_teachers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            class_name TEXT UNIQUE NOT NULL,
+            teacher_username TEXT NOT NULL DEFAULT '',
+            operator TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    # 闸机通行流水：direction=in 入校 / out 出校
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS gate_access_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            student_id INTEGER,
+            card_no TEXT NOT NULL DEFAULT '',
+            direction TEXT NOT NULL DEFAULT 'out',
+            gate_no TEXT NOT NULL DEFAULT '',
+            auth_source TEXT NOT NULL DEFAULT 'card',
+            captured_at TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_gate_student_time ON gate_access_logs(student_id, captured_at DESC)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_gate_captured ON gate_access_logs(captured_at DESC)")
+    # 请假 / 离校单：status=active 生效中，returned 已销假，cancelled 已撤销（撤销后豁免立即失效）
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS leave_passes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            student_id INTEGER NOT NULL,
+            reason TEXT NOT NULL DEFAULT '',
+            start_at TEXT NOT NULL,
+            end_at TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'active',
+            operator TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_leave_student_time ON leave_passes(student_id, start_at DESC)")
+    # 校历例外日：由班主任/管理员录入，覆盖「按星期判断」的默认口径
+    # day_type=off 调休放假 → 走周末档阈值且不判 G2；day_type=school 周末补班 → 走教学日档且判 G2
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS calendar_exceptions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            calendar_date TEXT UNIQUE NOT NULL,
+            day_type TEXT NOT NULL DEFAULT 'off',
+            reason TEXT NOT NULL DEFAULT '',
+            operator TEXT NOT NULL DEFAULT '',
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    # G1 离校未归计时器：out 无配对 in 时建计时，配对后置 paired=1
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS absence_timers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            student_id INTEGER NOT NULL,
+            out_at TEXT NOT NULL,
+            in_at TEXT,
+            paired INTEGER NOT NULL DEFAULT 0,
+            duration_min REAL NOT NULL DEFAULT 0,
+            tier TEXT NOT NULL DEFAULT '',
+            rule_code TEXT NOT NULL DEFAULT 'G1',
+            event_id INTEGER,
+            status TEXT NOT NULL DEFAULT 'open',
+            last_alert_at TEXT,
+            created_at TEXT NOT NULL,
+            updated_at TEXT NOT NULL
+        )
+        """
+    )
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_absence_status ON absence_timers(status, out_at DESC)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_absence_student ON absence_timers(student_id, out_at DESC)")
+    # 视频线：区域级独处观测流水（仅区域与镜头标签，不做跨镜识别、不点名个人）
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS solitude_observations (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            student_ref TEXT NOT NULL DEFAULT '',
+            zone TEXT NOT NULL DEFAULT '',
+            zone_kind TEXT NOT NULL DEFAULT 'normal',
+            time_slot TEXT NOT NULL DEFAULT '',
+            cam_label TEXT NOT NULL DEFAULT '',
+            duration_sec INTEGER NOT NULL DEFAULT 0,
+            confidence REAL NOT NULL DEFAULT 0,
+            escalated INTEGER NOT NULL DEFAULT 0,
+            observed_at TEXT NOT NULL,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_solitude_zone_slot ON solitude_observations(zone, time_slot, observed_at DESC)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_solitude_time ON solitude_observations(observed_at DESC)")
+    # 音频线：V1 声学事件 / V2 文本信号（V2 仅生成待复核工单，不出结论）
+    cur.execute(
+        """
+        CREATE TABLE IF NOT EXISTS voice_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            kind TEXT NOT NULL DEFAULT 'V1',
+            event_type TEXT NOT NULL DEFAULT 'abnormal',
+            zone TEXT NOT NULL DEFAULT '',
+            device_id TEXT NOT NULL DEFAULT '',
+            text_transcript TEXT NOT NULL DEFAULT '',
+            keywords TEXT NOT NULL DEFAULT '',
+            risk_level TEXT NOT NULL DEFAULT 'medium',
+            status TEXT NOT NULL DEFAULT 'open',
+            event_id INTEGER,
+            created_at TEXT NOT NULL
+        )
+        """
+    )
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_voice_kind_time ON voice_events(kind, created_at DESC)")
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_voice_status ON voice_events(status, created_at DESC)")
+
     now = datetime.now().isoformat()
     defaults = [
         ("violence_score", "暴力行为置信度", 0.42, 0.7),

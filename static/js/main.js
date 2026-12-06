@@ -23,7 +23,7 @@ function riskBadgeClass(level) {
   return "text-bg-secondary";
 }
 
-const STAT_PIE_COLORS = ["#00b4d8", "#4ecdc4", "#0077b6", "#48cae4", "#90e0ef", "#ade8f4", "#ced4da"];
+const STAT_PIE_COLORS = ["#1668ff", "#4c8dff", "#0b4fcb", "#a8c8ff", "#d8e6ff", "#5e748f", "#ced4da"];
 
 /** 时段图 x 轴类目较多时的底部留白（与 loadStatisticsCharts 一致，供 resize 时恢复/放大） */
 let _statHourLongAxis = false;
@@ -52,8 +52,24 @@ function setStatPeriodActive(period) {
 }
 
 function translateType(type) {
-  const m = { violence: "暴力", bullying: "欺凌", crowd: "异常聚集", abnormal: "危险行为", follow: "尾随风险", normal: "常规" };
-  return m[type] || type;
+  const m = {
+    violence: "疑似暴力冲突",
+    bullying: "疑似欺凌行为",
+    crowd: "疑似异常聚集",
+    abnormal: "疑似危险动作/闯入",
+    follow: "疑似尾随风险",
+    camera_abnormal: "摄像头异常离线",
+    smoke: "烟雾检测告警",
+    voice: "异常语音告警",
+    wearable: "可穿戴定位告警",
+    temp_hum: "温湿度越界",
+    infrared: "红外感应告警",
+    heart: "心率异常",
+    gate_absence: "未刷卡缺勤",
+    solitude: "长时间独处",
+    normal: "未见明显异常",
+  };
+  return m[type] || type || "待归类事件";
 }
 
 function escHtml(s) {
@@ -174,6 +190,13 @@ function overallTextClass(key) {
   return "overall-normal";
 }
 
+function overallStatClass(key) {
+  if (key === "high") return "pf-stat--high";
+  if (key === "medium") return "pf-stat--warn";
+  if (key === "low") return "pf-stat--ok";
+  return "pf-stat--lead";
+}
+
 function renderStatPcSummaryCards(data) {
   const el = document.getElementById("stat-pc-summary");
   if (!el) return;
@@ -182,32 +205,25 @@ function renderStatPcSummaryCards(data) {
   const high = s.high_risk_events ?? 0;
   const open = s.open_events ?? 0;
   el.innerHTML = `
-    <div class="col-md-4">
-      <div class="card card-soft border-0 shadow-sm h-100 stat-pc-sum-card">
-        <div class="card-body p-3">
-          <p class="text-muted small mb-1">总事件数</p>
-          <p class="h3 mb-0 text-dark fw-bold">${total}</p>
-          <p class="text-muted small mb-0 mt-2">含历史归档</p>
-        </div>
-      </div>
+    <div class="pf-stat pf-stat--lead">
+      <span class="pf-stat-k">总事件数</span>
+      <strong class="pf-stat-v"><span>${total}</span></strong>
+      <span class="pf-stat-note">含历史归档</span>
     </div>
-    <div class="col-md-4">
-      <div class="card card-soft border-0 shadow-sm h-100 stat-pc-sum-card">
-        <div class="card-body p-3">
-          <p class="text-muted small mb-1">高风险事件数</p>
-          <p class="h3 mb-0 text-danger fw-bold">${high}</p>
-          <p class="text-muted small mb-0 mt-2">历史累计高风险条数</p>
-        </div>
-      </div>
+    <div class="pf-stat pf-stat--high">
+      <span class="pf-stat-k">高风险事件</span>
+      <strong class="pf-stat-v"><span>${high}</span></strong>
+      <span class="pf-stat-note">历史累计高风险条数</span>
     </div>
-    <div class="col-md-4">
-      <div class="card card-soft border-0 shadow-sm h-100 stat-pc-sum-card">
-        <div class="card-body p-3">
-          <p class="text-muted small mb-1">待处理告警</p>
-          <p class="h3 mb-0 text-primary fw-bold">${open}</p>
-          <p class="text-muted small mb-0 mt-2">需在事件记录中跟进</p>
-        </div>
-      </div>
+    <div class="pf-stat pf-stat--warn">
+      <span class="pf-stat-k">待处理告警</span>
+      <strong class="pf-stat-v"><span>${open}</span></strong>
+      <span class="pf-stat-note">需在事件记录中跟进</span>
+    </div>
+    <div class="pf-stat pf-stat--ok">
+      <span class="pf-stat-k">已闭环事件</span>
+      <strong class="pf-stat-v"><span>${Math.max(total - open, 0)}</span></strong>
+      <span class="pf-stat-note">${total ? `闭环率 ${Math.round(((total - open) / total) * 100)}%` : "暂无事件"}</span>
     </div>`;
 }
 
@@ -236,9 +252,9 @@ async function refreshHomePcDashboardWidgets() {
           const loc = escHtml(x.location || "—");
           const c = x.c != null ? x.c : 0;
           const r = x.avg_risk != null ? Number(x.avg_risk).toFixed(2) : "—";
-          return `<li class="mb-2 pb-2 border-bottom border-light"><span class="text-dark fw-medium">${i + 1}. ${loc}</span><br><span class="small">事件 ${c} 次 · 均风险 ${r}</span></li>`;
+          return `<li class="pf-rank-item"><span class="pf-rank-no${i < 3 ? " pf-rank-no--top" : ""}">${i + 1}</span><span class="pf-rank-body"><span class="pf-cell-main">${loc}</span><span class="pf-cell-sub">事件 ${c} 次 · 均风险 ${r}</span></span></li>`;
         })
-        .join("") || `<li class="text-muted">暂无区域数据</li>`;
+        .join("") || `<li class="pf-empty">暂无区域数据</li>`;
   }
   if (pieDom) {
     disposeChartDom("home-pc-chart-type");
@@ -258,7 +274,7 @@ async function refreshHomePcDashboardWidgets() {
           radius: ["38%", "68%"],
           center: ["50%", "50%"],
           data: pieData.length ? pieData : [{ name: "暂无", value: 1, itemStyle: { color: "#dee2e6" } }],
-          label: { fontSize: 10, color: "#0a5f73" },
+          label: { fontSize: 10, color: "#16233a" },
         },
       ],
     });
@@ -271,7 +287,11 @@ async function loadHome() {
   const hint = document.getElementById("overall-risk-hint");
   if (title) {
     title.textContent = data.overall_risk;
-    title.className = `display-4 fw-bold mb-2 lh-1 ${overallTextClass(data.overall_key)}`;
+    const stat = title.closest(".pf-stat");
+    if (stat) {
+      stat.classList.remove("pf-stat--lead", "pf-stat--high", "pf-stat--warn", "pf-stat--ok");
+      stat.classList.add(overallStatClass(data.overall_key));
+    }
   }
   if (hint) {
     const o = data.summary.open_events || 0;
@@ -281,11 +301,19 @@ async function loadHome() {
   const elOpen = document.getElementById("summary-open");
   if (elTotal) elTotal.textContent = data.summary.total_events;
   if (elOpen) elOpen.textContent = data.summary.open_events;
+  const total = Number(data.summary.total_events) || 0;
+  const open = Number(data.summary.open_events) || 0;
+  const closed = Math.max(total - open, 0);
+  const elClosed = document.getElementById("summary-closed");
+  const elRate = document.getElementById("summary-close-rate");
+  if (elClosed) elClosed.textContent = closed;
+  if (elRate) elRate.textContent = total ? `闭环率 ${Math.round((closed / total) * 100)}%` : "暂无事件";
 
   const tbody = document.getElementById("latest-alerts");
   const panel = document.getElementById("home-alerts-panel");
   const empty = document.getElementById("latest-empty");
   const latest = (data.latest || []).slice(0, 10);
+  if (window.PF) window.PF.setCount("home-alerts-count", latest.length);
   if (!latest.length) {
     if (tbody) tbody.innerHTML = "";
     if (panel) panel.classList.add("d-none");
@@ -295,24 +323,28 @@ async function loadHome() {
     if (panel) panel.classList.remove("d-none");
     if (tbody) {
       tbody.innerHTML = latest
-        .map((item, idx) => {
+        .map((item) => {
           const rid = `home-ai-${item.id}`;
-          const zebra = idx % 2 === 0 ? "home-alert-zebra-a" : "home-alert-zebra-b";
           const reason = escHtml(item.alarm_reason) || "暂无 AI 解释";
+          const preview = window.PF ? window.PF.clip(item.alarm_reason || "", 26) : "";
+          const riskCell = window.PF ? window.PF.risk(item.risk_level) : riskPillHtml(item.risk_level);
+          const timeCell = window.PF ? window.PF.time(item.created_at) : escHtml(item.created_at);
           return `
-      <tr class="home-alert-row ${zebra}">
-        <td class="td-risk" data-label="风险等级">${riskPillHtml(item.risk_level)}</td>
-        <td class="td-type fw-medium text-dark" data-label="事件类型">${translateType(item.event_type)}</td>
-        <td class="td-loc text-body" data-label="地点">${escHtml(item.location) || "—"}</td>
-        <td class="td-time text-muted small" data-label="时间">${escHtml(item.created_at) || "—"}</td>
+      <tr class="${window.PF ? window.PF.rowClass(item.risk_level) : ""}">
+        <td class="td-risk" data-label="风险等级">${riskCell}</td>
+        <td class="td-type" data-label="事件类型"><span class="pf-cell-main">${translateType(item.event_type)}</span></td>
+        <td class="td-loc" data-label="地点"><span class="pf-cell-main">${escHtml(item.location) || "—"}</span></td>
+        <td class="td-time text-nowrap" data-label="时间"><span class="pf-cell-main fw-normal text-muted small">${timeCell || "—"}</span></td>
         <td class="td-ai text-center text-md-end pe-md-3" data-label="AI 解释">
-          <button type="button" class="btn btn-sm btn-outline-primary rounded-3 home-ai-toggle-btn" data-bs-toggle="collapse" data-bs-target="#${rid}" aria-expanded="false" aria-controls="${rid}">点击展开</button>
+          <span class="pf-cell-sub mb-1">${preview || "暂无 AI 解释"}</span>
+          <button type="button" class="pf-act home-ai-toggle-btn" data-bs-toggle="collapse" data-bs-target="#${rid}" aria-expanded="false" aria-controls="${rid}">展开全文</button>
         </td>
       </tr>
       <tr class="collapse home-alert-ai-expand" id="${rid}">
         <td colspan="5" class="p-0 border-0">
-          <div class="home-alert-ai-body small text-muted">
-            <p class="mb-0">${reason}</p>
+          <div class="pf-expand">
+            <p class="pf-expand-title">AI 风险解释</p>
+            <p class="mb-0 small text-muted">${reason}</p>
           </div>
         </td>
       </tr>`;
@@ -345,6 +377,20 @@ function autoCamLayout(count) {
   if (count <= 1) return 1;
   if (count <= 2) return 2;
   return 4;
+}
+
+/** 监控页首屏统计条：视频源路数、分屏布局、AI 研判条数 */
+function setMonitorStrip(count, layout) {
+  const n = document.getElementById("monitor-cam-count");
+  if (n) n.textContent = count;
+  const l = document.getElementById("monitor-layout-count");
+  if (l) l.textContent = count ? `${layout} 路` : "未配置";
+}
+
+function setMonitorAiCount() {
+  const feed = document.getElementById("monitor-ai-feed");
+  const c = document.getElementById("monitor-ai-count");
+  if (feed && c) c.textContent = feed.querySelectorAll(".monitor-ai-item").length;
 }
 
 function setGridLayoutClass(grid, layout) {
@@ -427,8 +473,8 @@ function prependMonitorAiCard(res) {
   const time = res.analyzed_at || "";
   const eventNote =
     res.event_created && res.event_id
-      ? `<span class="badge text-bg-danger ms-1">已生成告警 #${res.event_id}</span>`
-      : `<span class="badge text-bg-light text-muted border ms-1">未入库</span>`;
+      ? `<span class="pf-tag pf-tag--high ms-1">已生成告警 #${res.event_id}</span>`
+      : `<span class="pf-tag pf-tag--mute ms-1">未入库</span>`;
   const el = document.createElement("div");
   el.className = "monitor-ai-item";
   el.innerHTML = `
@@ -441,6 +487,7 @@ function prependMonitorAiCard(res) {
     <p class="small text-muted mb-0">${escHtml(a.suggestion || "")}</p>`;
   feed.insertBefore(el, feed.firstChild);
   while (feed.children.length > 14) feed.removeChild(feed.lastChild);
+  setMonitorAiCount();
 }
 
 async function captureMonitorFrameB64() {
@@ -548,12 +595,14 @@ async function loadMonitor() {
       grid.classList.add("d-none");
     }
     if (empty) empty.classList.remove("d-none");
+    setMonitorStrip(0, 0);
     return;
   }
   if (empty) empty.classList.add("d-none");
   if (grid) grid.classList.remove("d-none");
   const layout = window.__camLayout || autoCamLayout(items.length);
   renderMonitorCells(items, layout);
+  setMonitorStrip(items.length, layout);
   startMonitorAutoAnalyze(items);
 }
 
@@ -575,9 +624,9 @@ async function loadStatisticsCharts() {
   disposeChartDom("chart-heat");
   disposeChartDom("chart-hour");
 
-  const textAxis = { color: "#5c6b7a", fontSize: 11 };
-  const axisLine = { lineStyle: { color: "rgba(0, 180, 216, 0.35)" } };
-  const splitLine = { show: true, lineStyle: { color: "rgba(0, 180, 216, 0.08)", type: "dashed" } };
+  const textAxis = { color: "#4c5f7c", fontSize: 11 };
+  const axisLine = { lineStyle: { color: "rgba(22, 104, 255, 0.28)" } };
+  const splitLine = { show: true, lineStyle: { color: "rgba(22, 104, 255, 0.10)", type: "dashed" } };
 
   const typeChart = echarts.init(document.getElementById("chart-type"));
   const pieData = (data.by_type || []).map((x, i) => ({
@@ -587,16 +636,16 @@ async function loadStatisticsCharts() {
   }));
   typeChart.setOption({
     color: STAT_PIE_COLORS,
-    tooltip: { trigger: "item", backgroundColor: "rgba(255,255,255,0.96)", borderColor: "rgba(0,180,216,0.35)", textStyle: { color: "#0a5f73" } },
-    legend: { bottom: 4, left: "center", textStyle: { color: "#5c6b7a", fontSize: 11 }, itemWidth: 10, itemHeight: 10 },
+    tooltip: { trigger: "item", backgroundColor: "rgba(255,255,255,0.96)", borderColor: "rgba(22,104,255,0.28)", textStyle: { color: "#16233a" } },
+    legend: { bottom: 4, left: "center", textStyle: { color: "#4c5f7c", fontSize: 11 }, itemWidth: 10, itemHeight: 10 },
     series: [
       {
         type: "pie",
         radius: ["44%", "72%"],
         center: ["50%", "46%"],
         data: pieData,
-        label: { color: "#0a5f73", fontSize: 11, formatter: "{b}\n{d}%" },
-        labelLine: { length: 10, length2: 8, lineStyle: { color: "rgba(0,119,182,0.35)" } },
+        label: { color: "#16233a", fontSize: 11, formatter: "{b}\n{d}%" },
+        labelLine: { length: 10, length2: 8, lineStyle: { color: "rgba(22,104,255,0.30)" } },
         emphasis: { scale: true, scaleSize: 4 },
       },
     ],
@@ -619,7 +668,7 @@ async function loadStatisticsCharts() {
   const heatChart = echarts.init(document.getElementById("chart-heat"));
   const heat = data.heatmap || [];
   heatChart.setOption({
-    tooltip: { backgroundColor: "rgba(255,255,255,0.96)", borderColor: "rgba(0,180,216,0.35)", textStyle: { color: "#0a5f73" } },
+    tooltip: { backgroundColor: "rgba(255,255,255,0.96)", borderColor: "rgba(22,104,255,0.28)", textStyle: { color: "#16233a" } },
     grid: { left: "22%", right: "8%", top: "8%", bottom: "20%", containLabel: false },
     xAxis: {
       type: "value",
@@ -641,10 +690,10 @@ async function loadStatisticsCharts() {
       orient: "horizontal",
       left: "center",
       bottom: 2,
-      textStyle: { color: "#5c6b7a", fontSize: 10 },
-      inRange: { color: ["#e8f9fc", "#48cae4", "#0077b6"] },
+      textStyle: { color: "#4c5f7c", fontSize: 10 },
+      inRange: { color: ["#eef4ff", "#4c8dff", "#0b4fcb"] },
     },
-    series: [{ type: "heatmap", data: heat.map((x, i) => [x.c, i, x.avg_risk || 0]), emphasis: { itemStyle: { shadowBlur: 6, shadowColor: "rgba(0,180,216,0.45)" } } }],
+    series: [{ type: "heatmap", data: heat.map((x, i) => [x.c, i, x.avg_risk || 0]), emphasis: { itemStyle: { shadowBlur: 6, shadowColor: "rgba(22,104,255,0.35)" } } }],
     media: [
       {
         query: { maxWidth: 767 },
@@ -661,7 +710,7 @@ async function loadStatisticsCharts() {
   const maxH = Math.max(1, ...hourValues);
   const hourChart = echarts.init(document.getElementById("chart-hour"));
   hourChart.setOption({
-    tooltip: { backgroundColor: "rgba(255,255,255,0.96)", borderColor: "rgba(0,180,216,0.35)", textStyle: { color: "#0a5f73" } },
+    tooltip: { backgroundColor: "rgba(255,255,255,0.96)", borderColor: "rgba(22,104,255,0.28)", textStyle: { color: "#16233a" } },
     grid: { left: "10%", right: "5%", top: "10%", bottom: hourLabels.length > 14 ? "20%" : "14%", containLabel: true },
     xAxis: {
       type: "category",
@@ -676,7 +725,7 @@ async function loadStatisticsCharts() {
         type: "bar",
         data: hourValues.map((v) => ({
           value: v,
-          itemStyle: { color: v >= maxH * 0.85 ? "#f4a261" : "#48cae4", borderRadius: [4, 4, 0, 0] },
+          itemStyle: { color: v >= maxH * 0.85 ? "#b45309" : "#4c8dff", borderRadius: [4, 4, 0, 0] },
         })),
         barMaxWidth: 36,
         barGap: "18%",
@@ -713,7 +762,7 @@ async function loadStatisticsCompareCharts() {
   const zones = zdata.zones || [];
   const zc = echarts.init(document.getElementById("chart-compare-zone"));
   zc.setOption({
-    color: ["#48cae4", "#ef476f"],
+    color: ["#4c8dff", "#c62828"],
     tooltip: { trigger: "axis" },
     legend: { data: ["事件数", "高风险条数"], bottom: 0, textStyle: { fontSize: 11 } },
     grid: { left: "12%", right: "8%", bottom: "18%", top: "12%", containLabel: true },
@@ -736,8 +785,8 @@ async function loadStatisticsCompareCharts() {
       {
         type: "line",
         smooth: true,
-        areaStyle: { opacity: 0.08, color: "#0077b6" },
-        lineStyle: { color: "#0077b6", width: 2 },
+        areaStyle: { opacity: 0.08, color: "#0b4fcb" },
+        lineStyle: { color: "#0b4fcb", width: 2 },
         data: people,
         markPoint: { data: [{ type: "max", name: "峰值" }], symbolSize: 42 },
       },
@@ -795,7 +844,7 @@ async function loadStatisticsHardwareCharts() {
   const hums = env.map((r) => (r.humidity != null ? Number(r.humidity) : null));
   const smokes = env.map((r) => (r.smoke_ppm != null ? Number(r.smoke_ppm) : null));
   const markTemp = temps
-    .map((v, i) => (v != null && v >= tempHi ? { coord: [i, v], itemStyle: { color: "#ef476f" } } : null))
+    .map((v, i) => (v != null && v >= tempHi ? { coord: [i, v], itemStyle: { color: "#c62828" } } : null))
     .filter(Boolean);
   const ec = echarts.init(document.getElementById("chart-env"));
   if (!env.length) {
@@ -818,10 +867,10 @@ async function loadStatisticsHardwareCharts() {
           type: "line",
           data: temps,
           markPoint: { data: markTemp.slice(0, 12), symbol: "pin", symbolSize: 36 },
-          lineStyle: { color: "#f4a261" },
+          lineStyle: { color: "#b45309" },
         },
-        { name: "湿度%", type: "line", data: hums, lineStyle: { color: "#48cae4" } },
-        { name: "烟雾ppm", type: "line", yAxisIndex: 1, data: smokes, lineStyle: { color: "#7209b7" } },
+        { name: "湿度%", type: "line", data: hums, lineStyle: { color: "#4c8dff" } },
+        { name: "烟雾ppm", type: "line", yAxisIndex: 1, data: smokes, lineStyle: { color: "#5e748f" } },
       ],
     });
   }
@@ -842,8 +891,8 @@ async function loadStatisticsHardwareCharts() {
       color: (params) => {
         const day = dates[params.dataIndex];
         const r = doors.find((x) => x.d === day && x.state === st);
-        if (r && Number(r.abn || 0) > 0) return "#ef476f";
-        const palette = ["#48cae4", "#90e0ef", "#caf0f8", "#ade8f4"];
+        if (r && Number(r.abn || 0) > 0) return "#c62828";
+        const palette = ["#4c8dff", "#a8c8ff", "#d8e6ff", "#c9dcff"];
         return palette[idx % palette.length];
       },
     },
@@ -892,7 +941,7 @@ async function loadStatisticsHardwareCharts() {
           const ok = Number(r.link_ok) === 1;
           return {
             value: [Number(r.latency_ms || 0), Number(r.packet_loss || 0), r.device_id, ok ? 1 : 0],
-            itemStyle: { color: ok ? "#06d6a0" : "#ef476f" },
+            itemStyle: { color: ok ? "#0e7a4a" : "#c62828" },
           };
         }),
       },
@@ -952,7 +1001,7 @@ async function loadEventDetailPage() {
     set("evd-status2", ev.status === "open" ? "待处理" : "已关闭");
     set("evd-people", ev.people_count);
     const rEl = document.getElementById("evd-risk");
-    if (rEl) rEl.innerHTML = riskPillHtml(ev.risk_level);
+    if (rEl) rEl.innerHTML = window.PF ? window.PF.risk(ev.risk_level) : riskPillHtml(ev.risk_level);
     set("evd-reason", ev.alarm_reason || "—");
     set("evd-suggest", ev.suggestion || "—");
     const pre = document.getElementById("evd-sensor");
@@ -1046,7 +1095,7 @@ function applyStatisticsChartsPcReadability(longHourAxis) {
 
 /** 缩回 <1024px：合并回 loadStatisticsCharts 初始尺寸，再由 ECharts media 按容器宽窄覆盖 */
 function applyStatisticsChartsMobileReset(longHourAxis) {
-  const textAxis = { color: "#5c6b7a", fontSize: 11 };
+  const textAxis = { color: "#4c5f7c", fontSize: 11 };
   const pie = echarts.getInstanceByDom(document.getElementById("chart-type"));
   if (pie) {
     pie.setOption(
@@ -1071,7 +1120,7 @@ function applyStatisticsChartsMobileReset(longHourAxis) {
         grid: { left: "22%", right: "8%", top: "8%", bottom: "20%", containLabel: false },
         xAxis: { axisLabel: textAxis },
         yAxis: { axisLabel: { ...textAxis, width: 72, overflow: "truncate" } },
-        visualMap: { textStyle: { color: "#5c6b7a", fontSize: 10 } },
+        visualMap: { textStyle: { color: "#4c5f7c", fontSize: 10 } },
       },
       false
     );
@@ -1102,7 +1151,7 @@ function applyReportTrendViewportTypography() {
   if (!dom) return;
   const chart = echarts.getInstanceByDom(dom);
   if (!chart) return;
-  const textAxis = { color: "#5c6b7a", fontSize: 11 };
+  const textAxis = { color: "#4c5f7c", fontSize: 11 };
   if (window.matchMedia("(min-width: 1024px)").matches) {
     chart.setOption(
       {
@@ -1110,8 +1159,8 @@ function applyReportTrendViewportTypography() {
         grid: { left: "8%", right: "8%", top: 52, bottom: 48, containLabel: true },
         xAxis: { axisLabel: { fontSize: 13 } },
         yAxis: [
-          { nameTextStyle: { fontSize: 13 }, axisLabel: { color: "#5c6b7a", fontSize: 13 } },
-          { nameTextStyle: { fontSize: 13 }, axisLabel: { color: "#5c6b7a", fontSize: 13 } },
+          { nameTextStyle: { fontSize: 13 }, axisLabel: { color: "#4c5f7c", fontSize: 13 } },
+          { nameTextStyle: { fontSize: 13 }, axisLabel: { color: "#4c5f7c", fontSize: 13 } },
         ],
         series: [{ barMaxWidth: 40 }, { symbolSize: 9 }],
       },
@@ -1120,12 +1169,12 @@ function applyReportTrendViewportTypography() {
   } else {
     chart.setOption(
       {
-        legend: { top: 4, textStyle: { color: "#5c6b7a", fontSize: 12 }, itemGap: 16 },
+        legend: { top: 4, textStyle: { color: "#4c5f7c", fontSize: 12 }, itemGap: 16 },
         grid: { left: "9%", right: "9%", top: 48, bottom: 44, containLabel: true },
         xAxis: { axisLabel: { ...textAxis, rotate: 0 } },
         yAxis: [
-          { nameTextStyle: { color: "#0077b6", fontSize: 11 }, axisLabel: textAxis },
-          { nameTextStyle: { color: "#00b4d8", fontSize: 11 }, axisLabel: textAxis },
+          { nameTextStyle: { color: "#0b4fcb", fontSize: 11 }, axisLabel: textAxis },
+          { nameTextStyle: { color: "#1668ff", fontSize: 11 }, axisLabel: textAxis },
         ],
         series: [{ barMaxWidth: 32 }, { symbolSize: 7 }],
       },
@@ -1151,12 +1200,26 @@ function renderEventsPagination(meta) {
     return;
   }
   const pages = Math.max(1, Math.ceil(total / pageSize));
+  // 页码只保留首尾与当前页附近，避免出现整排按钮
+  const nums = [];
+  for (let i = 1; i <= pages; i++) {
+    if (i === 1 || i === pages || Math.abs(i - page) <= 1) nums.push(i);
+  }
+  let prev = 0;
+  const chips = nums
+    .map((i) => {
+      const gap = i - prev > 1 ? `<span class="pf-page-gap">…</span>` : "";
+      prev = i;
+      return `${gap}<button type="button" class="pf-page${i === page ? " is-active" : ""}" onclick="eventsGoPage(${i})">${i}</button>`;
+    })
+    .join("");
   el.innerHTML = `
-    <div class="d-flex flex-column flex-sm-row justify-content-between align-items-center gap-2 small">
-      <span class="text-muted">共 <strong>${total}</strong> 条 · 第 <strong>${page}</strong> / ${pages} 页</span>
-      <div class="btn-group shadow-sm">
-        <button type="button" class="btn btn-outline-secondary btn-sm app-touch-btn" ${page <= 1 ? "disabled" : ""} onclick="eventsGoPage(${page - 1})">上一页</button>
-        <button type="button" class="btn btn-outline-secondary btn-sm app-touch-btn" ${page >= pages ? "disabled" : ""} onclick="eventsGoPage(${page + 1})">下一页</button>
+    <div class="pf-pager">
+      <span class="pf-pager-info">共 <strong>${total}</strong> 条 · 第 ${page} / ${pages} 页</span>
+      <div class="pf-pager-nums">
+        <button type="button" class="pf-page" ${page <= 1 ? "disabled" : ""} onclick="eventsGoPage(${page - 1})">上一页</button>
+        ${chips}
+        <button type="button" class="pf-page" ${page >= pages ? "disabled" : ""} onclick="eventsGoPage(${page + 1})">下一页</button>
       </div>
     </div>`;
 }
@@ -1182,14 +1245,24 @@ async function loadEvents() {
   const curPage = data.page != null ? data.page : page;
   const ps = data.page_size != null ? data.page_size : page_size;
 
+  if (window.PF) {
+    window.PF.fillStats(data.stats, [
+      ["total", "ev-stat-total", "条"],
+      ["high", "ev-stat-high", "条"],
+      ["pending", "ev-stat-pending", "条"],
+      ["today", "ev-stat-today", "条"],
+      ["areas", "ev-stat-areas", "处"],
+    ]);
+    window.PF.setCount("events-count", items.length);
+  }
+
   if (!items.length && total > 0 && curPage > 1) {
     window.__eventsPage = 1;
     return loadEvents();
   }
 
   const rows = [];
-  items.forEach((item, idx) => {
-    const zebra = idx % 2 === 0 ? "ev-zebra-a" : "ev-zebra-b";
+  items.forEach((item) => {
     const tags = escHtml(Array.isArray(item.archive_tags) ? item.archive_tags.join("、") : item.archive_tags || "") || "—";
     const roles =
       item.role_advice && typeof item.role_advice === "object"
@@ -1197,48 +1270,57 @@ async function loadEvents() {
             .map(([k, v]) => `${escHtml(k)}：${escHtml(v)}`)
             .join("<br>")
         : "—";
-    const aiPreview = shortPlainForCell(item.alarm_reason || "", 86);
+    const aiPreview = window.PF.clip(item.alarm_reason || "", 46) || "暂无 AI 解释";
     const aiFull = escHtml(item.alarm_reason || "—");
     const sugFull = escHtml(item.suggestion || "—");
+    const scale = [
+      Number(item.people_count || 0) > 0 ? `${item.people_count} 人` : "",
+      item.risk_score != null ? `分值 ${Number(item.risk_score).toFixed(2)}` : "",
+    ]
+      .filter(Boolean)
+      .join(" · ");
+    const open = item.status === "open";
     rows.push(`
-      <tr class="ev-event-row ${zebra}">
-        <td class="ps-md-4 fw-medium text-nowrap" data-label="编号">#${item.id}</td>
-        <td class="text-muted small ev-col-time" data-label="时间">${item.created_at || ""}</td>
-        <td class="ev-col-loc" data-label="地点">${escHtml(item.location || "")}</td>
-        <td class="ev-col-type" data-label="类型">${translateType(item.event_type)}</td>
-        <td class="ev-col-risk" data-label="等级">${riskPillHtml(item.risk_level)}</td>
-        <td class="ev-ai-cell" data-label="AI解释">
-          <div class="ev-ai-preview small text-muted">${aiPreview}</div>
-          <button type="button" class="btn btn-link btn-sm p-0 mt-1 text-primary ev-ai-toggle" data-bs-toggle="collapse" data-bs-target="#ev-aifull-${item.id}" aria-expanded="false">展开完整分析</button>
-          <div class="collapse mt-2 ev-ai-collapse" id="ev-aifull-${item.id}">
-            <div class="ev-ai-full small border-start border-3 border-primary ps-2 py-1 mb-2 text-body">${aiFull}</div>
-            <div class="small text-secondary"><span class="fw-semibold text-primary">处置建议</span> ${sugFull}</div>
-          </div>
+      <tr class="${window.PF.rowClass(item.risk_level)}">
+        <td>
+          <div class="pf-cell-main"><span class="pf-id">#${item.id}</span> ${translateType(item.event_type)}</div>
+          <div class="pf-cell-sub">${escHtml(aiPreview)}</div>
         </td>
-        <td data-label="状态"><span class="badge rounded-pill ${item.status === "open" ? "text-bg-warning" : "text-bg-secondary"}">${item.status === "open" ? "待处理" : "已关闭"}</span></td>
-        <td class="pe-md-4 text-md-end ev-cell-actions" data-label="操作">
-          <div class="ev-action-btns">
-            <a href="/events/${item.id}" class="btn btn-sm btn-primary rounded-3">详情</a>
-            <button type="button" class="btn btn-sm btn-outline-primary rounded-3" data-bs-toggle="collapse" data-bs-target="#ev-detail-${item.id}">更多字段</button>
-            ${item.status === "open" ? `<button type="button" class="btn btn-sm btn-success rounded-3" onclick="closeEvent(${item.id})">关闭</button>` : ""}
+        <td>
+          <div class="pf-cell-main">${escHtml(item.location || "—")}</div>
+          <div class="pf-cell-sub">${escHtml(scale || "规模未记录")}</div>
+        </td>
+        <td>${window.PF.risk(item)}</td>
+        <td>${window.PF.tag(window.PF.statusTag(item.status), window.PF.statusTone(item.status))}</td>
+        <td class="text-nowrap">${window.PF.time(item.created_at)}</td>
+        <td class="text-end">
+          <div class="pf-act-group">
+            <a href="/events/${item.id}" class="pf-act">详情</a>
+            <button type="button" class="pf-act" data-bs-toggle="collapse" data-bs-target="#ev-detail-${item.id}" aria-expanded="false">AI 分析</button>
+            ${open ? `<button type="button" class="pf-act pf-act--warn" onclick="closeEvent(${item.id})">关闭</button>` : ""}
           </div>
         </td>
       </tr>
       <tr class="collapse ev-event-detail" id="ev-detail-${item.id}">
-        <td colspan="8" class="bg-white border-0 p-0">
-          <div class="p-4 border-top ev-detail-panel">
+        <td colspan="6" class="p-0">
+          <div class="pf-expand">
             <div class="row g-3 small">
               <div class="col-md-6">
-                <h3 class="h6 text-primary">心理风险研判</h3>
+                <h3 class="pf-expand-title">AI 事件解释与处置建议</h3>
+                <p class="mb-1 text-muted">${aiFull}</p>
+                <p class="mb-0 text-muted"><span class="pf-expand-k">处置建议</span>${sugFull}</p>
+              </div>
+              <div class="col-md-6">
+                <h3 class="pf-expand-title">心理风险研判</h3>
                 <p class="mb-0 text-muted">${escHtml(item.psych_risk_assessment) || "—"}</p>
               </div>
               <div class="col-md-6">
-                <h3 class="h6 text-primary">归档摘要 / 标签</h3>
+                <h3 class="pf-expand-title">归档摘要 / 标签</h3>
                 <p class="mb-0 text-muted">${escHtml(item.archive_summary) || "—"}</p>
-                <p class="mb-0 mt-1"><span class="text-secondary">标签：</span>${tags}</p>
+                <p class="mb-0 mt-1"><span class="pf-expand-k">标签</span>${tags}</p>
               </div>
-              <div class="col-12">
-                <h3 class="h6 text-primary">多角色协同提示</h3>
+              <div class="col-md-6">
+                <h3 class="pf-expand-title">多角色协同提示</h3>
                 <p class="mb-0 text-muted">${roles}</p>
               </div>
             </div>
@@ -1247,9 +1329,11 @@ async function loadEvents() {
       </tr>
     `);
   });
-  tbody.innerHTML =
-    rows.join("") ||
-    `<tr class="events-empty-row"><td colspan="8" class="text-center text-muted py-5">暂无记录</td></tr>`;
+  if (window.PF && !items.length) {
+    window.PF.empty(tbody, 6, "暂无符合条件的记录，可放宽筛选条件再查");
+  } else {
+    tbody.innerHTML = rows.join("");
+  }
   renderEventsPagination({ total, page: curPage, page_size: ps });
 }
 
@@ -1265,16 +1349,16 @@ async function loadReports(period = "day") {
   applyChartHeights();
   disposeChartDom("report-trend");
   const chart = echarts.init(document.getElementById("report-trend"));
-  const textAxis = { color: "#5c6b7a", fontSize: 11 };
-  const axisLine = { lineStyle: { color: "rgba(0, 180, 216, 0.35)" } };
-  const splitLine = { lineStyle: { color: "rgba(0, 180, 216, 0.08)", type: "dashed" } };
+  const textAxis = { color: "#4c5f7c", fontSize: 11 };
+  const axisLine = { lineStyle: { color: "rgba(22, 104, 255, 0.28)" } };
+  const splitLine = { lineStyle: { color: "rgba(22, 104, 255, 0.10)", type: "dashed" } };
   chart.setOption({
-    color: ["#48cae4", "#0077b6"],
-    tooltip: { trigger: "axis", backgroundColor: "rgba(255,255,255,0.96)", borderColor: "rgba(0,180,216,0.35)", textStyle: { color: "#0a5f73" } },
+    color: ["#4c8dff", "#0b4fcb"],
+    tooltip: { trigger: "axis", backgroundColor: "rgba(255,255,255,0.96)", borderColor: "rgba(22,104,255,0.28)", textStyle: { color: "#16233a" } },
     legend: {
       data: ["事件数", "平均风险"],
       top: 4,
-      textStyle: { color: "#5c6b7a", fontSize: 12 },
+      textStyle: { color: "#4c5f7c", fontSize: 12 },
       itemGap: 16,
     },
     grid: { left: "9%", right: "9%", top: 48, bottom: 44, containLabel: true },
@@ -1289,7 +1373,7 @@ async function loadReports(period = "day") {
       {
         type: "value",
         name: "事件数",
-        nameTextStyle: { color: "#0077b6", fontSize: 11 },
+        nameTextStyle: { color: "#0b4fcb", fontSize: 11 },
         axisLine: { show: false },
         axisLabel: textAxis,
         splitLine,
@@ -1299,7 +1383,7 @@ async function loadReports(period = "day") {
         name: "平均风险",
         min: 0,
         max: 1,
-        nameTextStyle: { color: "#00b4d8", fontSize: 11 },
+        nameTextStyle: { color: "#1668ff", fontSize: 11 },
         axisLine: { show: false },
         axisLabel: textAxis,
         splitLine: { show: false },
@@ -1311,7 +1395,7 @@ async function loadReports(period = "day") {
         type: "bar",
         data: data.trend.map((x) => x.c),
         barMaxWidth: 32,
-        itemStyle: { color: "#48cae4", borderRadius: [5, 5, 0, 0] },
+        itemStyle: { color: "#4c8dff", borderRadius: [5, 5, 0, 0] },
       },
       {
         name: "平均风险",
@@ -1320,8 +1404,8 @@ async function loadReports(period = "day") {
         smooth: true,
         symbol: "circle",
         symbolSize: 7,
-        lineStyle: { width: 2.5, color: "#0077b6" },
-        itemStyle: { color: "#0077b6", borderColor: "#fff", borderWidth: 1 },
+        lineStyle: { width: 2.5, color: "#0b4fcb" },
+        itemStyle: { color: "#0b4fcb", borderColor: "#fff", borderWidth: 1 },
         data: data.trend.map((x) => Number(x.avg_risk || 0).toFixed(2)),
       },
     ],
@@ -1415,7 +1499,10 @@ document.addEventListener("DOMContentLoaded", () => {
     const n = parseInt(btn.getAttribute("data-cam-layout"), 10);
     if (![1, 2, 4].includes(n)) return;
     window.__camLayout = n;
-    if (window.__cameraItems && window.__cameraItems.length) renderMonitorCells(window.__cameraItems, n);
+    if (window.__cameraItems && window.__cameraItems.length) {
+      renderMonitorCells(window.__cameraItems, n);
+      setMonitorStrip(window.__cameraItems.length, n);
+    }
   });
 
   const pt = window.PAGE_TYPE;

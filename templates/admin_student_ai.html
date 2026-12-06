@@ -1,142 +1,297 @@
 {% extends "base.html" %}
-{% block title %}学生AI研判 · 仅管理员{% endblock %}
-
+{% block title %}学生风险智能研判 · 仅管理员{% endblock %}
 {% block content %}
-<div class="card card-soft border-0 shadow-sm mb-3">
-  <div class="card-body p-4">
-    <h1 class="h4 fw-bold text-stat-title mb-2">学生手环AI研判（仅管理员可用）</h1>
-    <p class="text-muted small mb-0">优先聚焦三类高危：心率异常、手环摘除/离线、盲区滞留。盲区协同联动仅可由管理员触发与查看。</p>
+<div class="pf-stat-strip">
+  <div class="pf-stat pf-stat--lead">
+    <div class="pf-stat-k"><svg class="i"><use href="#ic-ai"/></svg>高危研判记录</div>
+    <div class="pf-stat-v"><b class="pf-num" id="asStatTotal">0</b><span>条</span></div>
+    <div class="pf-stat-note">最近 80 条内统计</div>
+  </div>
+  <div class="pf-stat pf-stat--high">
+    <div class="pf-stat-k"><svg class="i"><use href="#ic-users"/></svg>涉及学生</div>
+    <div class="pf-stat-v"><b class="pf-num" id="asStatStudents">0</b><span>人</span></div>
+    <div class="pf-stat-note">按学号去重</div>
+  </div>
+  <div class="pf-stat pf-stat--warn">
+    <div class="pf-stat-k"><svg class="i"><use href="#ic-alert"/></svg>待处置</div>
+    <div class="pf-stat-v"><b class="pf-num" id="asStatOpen">0</b><span>条</span></div>
+    <div class="pf-stat-note">含处置中、已上报</div>
+  </div>
+  <div class="pf-stat pf-stat--ok">
+    <div class="pf-stat-k"><svg class="i"><use href="#ic-check"/></svg>已闭环</div>
+    <div class="pf-stat-v"><b class="pf-num" id="asStatClosed">0</b><span>条</span></div>
+    <div class="pf-stat-note">已反馈或已办结</div>
+  </div>
+  <div class="pf-stat">
+    <div class="pf-stat-k"><svg class="i"><use href="#ic-link"/></svg>触发盲区联动</div>
+    <div class="pf-stat-v"><b class="pf-num" id="asStatCollab">0</b><span>次</span></div>
+    <div class="pf-stat-note">多设备协同取证</div>
   </div>
 </div>
 
-<div class="card card-soft border-0 shadow-sm mb-3">
-  <div class="card-body p-3 d-flex flex-wrap gap-2 align-items-center">
-    <button type="button" class="btn btn-sm btn-primary" id="aiRiskScanBtn">执行研判扫描</button>
-    <button type="button" class="btn btn-sm btn-outline-primary" id="aiRiskRefreshBtn">刷新列表</button>
-    <button type="button" class="btn btn-sm btn-outline-secondary" id="aiCfgToggleBtn">阈值配置</button>
-    <span class="small text-muted" id="aiRiskHint">待命</span>
+<div class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">风险研判动作</h2>
+    <span class="pf-panel-note" id="aiRiskHint">待命</span>
+    <div class="pf-panel-tools">
+      <button type="button" class="pf-btn pf-btn--primary" id="aiRiskScanBtn">
+        <svg class="i"><use href="#ic-ai"/></svg>执行研判扫描
+      </button>
+      <button type="button" class="pf-btn" id="aiRiskRefreshBtn">
+        <svg class="i"><use href="#ic-refresh"/></svg>刷新列表
+      </button>
+      <button type="button" class="pf-btn" id="aiCfgToggleBtn">
+        <svg class="i"><use href="#ic-settings"/></svg>阈值配置
+      </button>
+    </div>
   </div>
-</div>
-
-<div class="card card-soft border-0 shadow-sm mb-3 d-none" id="aiCfgCard">
-  <div class="card-body p-3">
-    <div class="row g-2 align-items-end">
+  <div class="pf-panel-body d-none" id="aiCfgCard">
+    <div class="pf-sub-head" style="margin-top:0">
+      <h3>体征与定位阈值</h3>
+      <span class="pf-cell-sub">低于/高于即计入风险</span>
+    </div>
+    <div class="row g-2">
       <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1">心率下限</label>
+        <label class="form-label small text-muted mb-1" for="cfgHrMin">心率下限（次/分）</label>
         <input id="cfgHrMin" class="form-control form-control-sm" value="60">
       </div>
       <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1">心率上限</label>
+        <label class="form-label small text-muted mb-1" for="cfgHrMax">心率上限（次/分）</label>
         <input id="cfgHrMax" class="form-control form-control-sm" value="100">
       </div>
       <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1">血氧下限</label>
+        <label class="form-label small text-muted mb-1" for="cfgSpo2Min">血氧下限（百分比）</label>
         <input id="cfgSpo2Min" class="form-control form-control-sm" value="95">
       </div>
       <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1">BLE离线(分)</label>
+        <label class="form-label small text-muted mb-1" for="cfgBleStale">蓝牙失联（分）</label>
         <input id="cfgBleStale" class="form-control form-control-sm" value="10">
       </div>
       <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1">GPS离线(分)</label>
+        <label class="form-label small text-muted mb-1" for="cfgGpsStale">卫星失联（分）</label>
         <input id="cfgGpsStale" class="form-control form-control-sm" value="15">
       </div>
       <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1">心率失联(分)</label>
+        <label class="form-label small text-muted mb-1" for="cfgHeartStale">心率失联（分）</label>
         <input id="cfgHeartStale" class="form-control form-control-sm" value="20">
       </div>
-      <div class="col-12 col-md-6">
-        <label class="form-label small text-muted mb-1">盲区关键词（逗号分隔）</label>
-        <input id="cfgBlindKw" class="form-control form-control-sm" value="角落,绿化带,隐蔽,隔间,死角,偏僻,楼道,后侧,围墙旁,盲区">
-      </div>
-      <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1">盲区滞留(分)</label>
+      <div class="col-6 col-md-4">
+        <label class="form-label small text-muted mb-1" for="cfgBlindLinger">盲区滞留（分）</label>
         <input id="cfgBlindLinger" class="form-control form-control-sm" value="12">
       </div>
-      <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1">去重窗口(分)</label>
+      <div class="col-6 col-md-4">
+        <label class="form-label small text-muted mb-1" for="cfgDedupe">重复抑制窗口（分）</label>
         <input id="cfgDedupe" class="form-control form-control-sm" value="15">
       </div>
-      <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1">多设备时间窗(分)</label>
+      <div class="col-6 col-md-4">
+        <label class="form-label small text-muted mb-1" for="cfgMultiWin">多设备时间窗（分）</label>
         <input id="cfgMultiWin" class="form-control form-control-sm" value="6">
       </div>
-      <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1">佐证最少数量</label>
+      <div class="col-6 col-md-4">
+        <label class="form-label small text-muted mb-1" for="cfgMultiMin">佐证最少数量</label>
         <input id="cfgMultiMin" class="form-control form-control-sm" value="2">
       </div>
-      <div class="col-12 col-md-2 d-flex gap-2">
-        <button type="button" class="btn btn-sm btn-outline-primary w-100" id="aiCfgSaveBtn">保存配置</button>
+      <div class="col-12">
+        <label class="form-label small text-muted mb-1" for="cfgBlindKw">盲区关键词（逗号分隔）</label>
+        <input id="cfgBlindKw" class="form-control form-control-sm"
+               value="角落,绿化带,隐蔽,隔间,死角,偏僻,楼道,后侧,围墙旁,盲区">
+      </div>
+    </div>
+
+    <div class="pf-sub-head">
+      <h3>闸机线 · 缺席时长</h3>
+      <span class="pf-cell-sub">超过即生成风险</span>
+    </div>
+    <div class="row g-2">
+      <div class="col-6 col-md-3">
+        <label class="form-label small text-muted mb-1" for="cfgGateTClass">上课时段（分）</label>
+        <input id="cfgGateTClass" class="form-control form-control-sm" value="45">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small text-muted mb-1" for="cfgGateTEvening">晚自习（分）</label>
+        <input id="cfgGateTEvening" class="form-control form-control-sm" value="30">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small text-muted mb-1" for="cfgGateTWeekend">周末（分）</label>
+        <input id="cfgGateTWeekend" class="form-control form-control-sm" value="20">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small text-muted mb-1" for="cfgGateBlockWindows">禁入时段</label>
+        <input id="cfgGateBlockWindows" class="form-control form-control-sm" value="22:00-06:30">
+      </div>
+      <div class="col-6 col-md-6">
+        <label class="form-label small text-muted mb-1" for="cfgGateEveningStart">晚自习开始</label>
+        <input id="cfgGateEveningStart" class="form-control form-control-sm" value="19:00">
+      </div>
+      <div class="col-6 col-md-6">
+        <label class="form-label small text-muted mb-1" for="cfgGateNightStart">夜间起点</label>
+        <input id="cfgGateNightStart" class="form-control form-control-sm" value="22:00">
       </div>
       <div class="col-12">
-        <div class="small text-muted" id="aiCfgHint">仅管理员可见；修改后建议执行一次“研判扫描”。</div>
+        <label class="form-label small text-muted mb-1" for="cfgGateNightEnd">夜间终点</label>
+        <input id="cfgGateNightEnd" class="form-control form-control-sm" value="06:30">
       </div>
+    </div>
+
+    <div class="pf-sub-head">
+      <h3>视频线 · 独处频次</h3>
+      <span class="pf-cell-sub">在统计窗口内累计触发</span>
+    </div>
+    <div class="row g-2">
+      <div class="col-6 col-md-3">
+        <label class="form-label small text-muted mb-1" for="cfgSolitudeWindowSec">单次独处（秒）</label>
+        <input id="cfgSolitudeWindowSec" class="form-control form-control-sm" value="300">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small text-muted mb-1" for="cfgSolitudeFreqN">次数阈值</label>
+        <input id="cfgSolitudeFreqN" class="form-control form-control-sm" value="3">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small text-muted mb-1" for="cfgSolitudeWindowDays">统计周期（天）</label>
+        <input id="cfgSolitudeWindowDays" class="form-control form-control-sm" value="7">
+      </div>
+      <div class="col-6 col-md-3">
+        <label class="form-label small text-muted mb-1" for="cfgVoiceV1Types">语音一级类型</label>
+        <input id="cfgVoiceV1Types" class="form-control form-control-sm" value="呼救,打架,聚集">
+      </div>
+      <div class="col-12">
+        <label class="form-label small text-muted mb-1" for="cfgSolitudeZones">敏感区域（逗号分隔）</label>
+        <input id="cfgSolitudeZones" class="form-control form-control-sm"
+               value="楼梯间,天台,走廊尽头,厕所外围,仓库,盲区,绿化带,围墙">
+      </div>
+      <div class="col-12">
+        <label class="form-label small text-muted mb-1" for="cfgVoiceV2Keywords">二级关键词（逗号分隔）</label>
+        <input id="cfgVoiceV2Keywords" class="form-control form-control-sm"
+               value="救命,别打,打你,疼,欺负,跳楼,想死,割,堵我,跟着我">
+      </div>
+    </div>
+
+    <div class="pf-inbox-line mt-3">
+      <div class="pf-cell-sub" id="aiCfgHint">配置就绪</div>
+      <button type="button" class="pf-btn pf-btn--primary" id="aiCfgSaveBtn">保存全部配置</button>
     </div>
   </div>
 </div>
 
-<div class="card card-soft border-0 shadow-sm mb-3">
-  <div class="card-body p-3">
-    <div class="row g-2 align-items-end">
-      <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1">状态</label>
-        <select id="fltStatus" class="form-select form-select-sm">
-          <option value="">全部</option>
-          <option value="open">open</option>
-          <option value="investigating">investigating</option>
-          <option value="resolved">resolved</option>
-        </select>
-      </div>
-      <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1">类型</label>
-        <select id="fltType" class="form-select form-select-sm">
-          <option value="">全部</option>
-          <option value="heart_abnormal">心率异常</option>
-          <option value="wearable_health_ai">手环健康AI研判</option>
-          <option value="band_removed_or_offline">手环摘除/离线</option>
-          <option value="blindspot_linger">盲区滞留</option>
-          <option value="blindspot_multisensor">盲区+多设备佐证</option>
-          <option value="band_offline_multisensor">离线/摘除+多设备佐证</option>
-        </select>
-      </div>
-      <div class="col-12 col-md-3">
-        <label class="form-label small text-muted mb-1">学生关键词</label>
-        <input id="fltStudentKw" class="form-control form-control-sm" placeholder="账号/ID包含即可">
-      </div>
-      <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1">开始时间</label>
-        <input id="fltStart" type="datetime-local" class="form-control form-control-sm">
-      </div>
-      <div class="col-6 col-md-2">
-        <label class="form-label small text-muted mb-1">结束时间</label>
-        <input id="fltEnd" type="datetime-local" class="form-control form-control-sm">
-      </div>
-      <div class="col-12 col-md-1 d-grid">
-        <button type="button" class="btn btn-sm btn-outline-primary" id="fltApply">筛选</button>
-      </div>
-    </div>
+<div class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">高危研判台账 <span class="pf-count" id="aiRiskCount">0 条</span></h2>
+    <span class="pf-panel-note">优先关注心率异常、设备摘除离线、盲区滞留三类</span>
+  </div>
+  <div class="pf-filter">
+    <select id="fltStatus" class="form-select form-select-sm" aria-label="处置状态">
+      <option value="">处置状态（全部）</option>
+      <option value="open">待处置</option>
+      <option value="investigating">处置中</option>
+      <option value="escalated">已上报</option>
+      <option value="feedback">已反馈</option>
+      <option value="resolved">已闭环</option>
+      <option value="closed">已归档</option>
+    </select>
+    <select id="fltType" class="form-select form-select-sm" aria-label="风险类型">
+      <option value="">风险类型（全部）</option>
+      <option value="heart_rate">心率异常</option>
+      <option value="device_offline">设备离线</option>
+      <option value="blindzone_linger">盲区滞留</option>
+      <option value="gate_absence_timeout">闸机缺席超时</option>
+      <option value="solitude_freq_high">独处频次偏高</option>
+      <option value="voice_level2_hit">语音敏感命中</option>
+    </select>
+    <input id="fltStudentKw" class="form-control form-control-sm" placeholder="学号或姓名">
+    <input id="fltStart" type="date" class="form-control form-control-sm" aria-label="开始日期">
+    <input id="fltEnd" type="date" class="form-control form-control-sm" aria-label="结束日期">
+    <button type="button" class="pf-btn" id="fltApply">筛选</button>
+    <span class="pf-panel-note ms-auto">协同按钮仅管理员可见</span>
+  </div>
+  <div class="table-wrap">
+    <table class="table mb-0">
+      <thead>
+        <tr>
+          <th style="width:150px">研判时间</th>
+          <th style="width:150px">学生与类型</th>
+          <th style="width:130px">体征</th>
+          <th>位置与佐证</th>
+          <th style="width:96px">处置状态</th>
+          <th class="text-end" style="width:190px">操作</th>
+        </tr>
+      </thead>
+      <tbody id="aiRiskRows">
+        <tr><td colspan="6" class="text-secondary">加载中…</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="pf-empty d-none" id="aiRiskEmpty">
+    <svg class="i"><use href="#ic-ai"/></svg>当前筛选条件下暂无研判记录，可点「执行研判扫描」重新生成。
   </div>
 </div>
 
-<div class="card card-soft border-0 shadow-sm">
-  <div class="card-body p-0">
-    <div class="table-responsive">
-      <table class="table table-sm align-middle mb-0">
-        <thead class="table-light">
-          <tr>
-            <th class="ps-3">时间</th>
-            <th>学生</th>
-            <th>风险类型</th>
-            <th>心率/血氧</th>
-            <th>位置摘要</th>
-            <th>状态</th>
-            <th class="pe-3">操作</th>
-          </tr>
-        </thead>
-        <tbody id="aiRiskRows">
-          <tr><td colspan="7" class="text-center text-muted py-4">加载中…</td></tr>
-        </tbody>
-      </table>
+<div class="offcanvas offcanvas-end" tabindex="-1" id="aiRiskDetailDrawer" style="width: 560px; max-width: 96vw;">
+  <div class="offcanvas-header border-bottom">
+    <div>
+      <div class="text-muted small">高危记录详情</div>
+      <div class="fw-bold" id="aiRiskDetailDrawerTitle">记录</div>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="关闭"></button>
+  </div>
+  <div class="offcanvas-body">
+    <div class="pf-panel">
+      <div class="pf-panel-head">
+        <h2 class="pf-panel-title">基础信息</h2>
+      </div>
+      <div class="pf-panel-body">
+        <div class="small text-muted mb-2" id="aiRiskDetailMeta"></div>
+        <div id="aiRiskDetailBase" class="small"></div>
+      </div>
+    </div>
+    <div class="pf-panel">
+      <div class="pf-panel-head">
+        <h2 class="pf-panel-title">设备与定位</h2>
+      </div>
+      <div class="pf-panel-body">
+        <div id="aiRiskDetailDevice" class="small"></div>
+      </div>
+    </div>
+    <div class="pf-panel">
+      <div class="pf-panel-head">
+        <h2 class="pf-panel-title">协同取证</h2>
+      </div>
+      <div class="pf-panel-body">
+        <div id="aiRiskDetailCollab" class="small mb-2"></div>
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+          <button type="button" class="pf-btn pf-btn--primary" id="aiRiskDetailTrigger">触发盲区协同</button>
+          <div class="small text-muted">协同完成后自动刷新取证列表</div>
+        </div>
+      </div>
+    </div>
+    <div class="pf-panel">
+      <div class="pf-panel-head">
+        <h2 class="pf-panel-title">处置状态</h2>
+        <span class="pf-tag pf-tag--mute" id="aiRiskDetailStatus">待处置</span>
+      </div>
+      <div class="pf-panel-body">
+        <div class="row g-2">
+          <div class="col-12">
+            <label class="form-label small text-muted mb-1" for="aiRiskDetailToStatus">流转到</label>
+            <select id="aiRiskDetailToStatus" class="form-select form-select-sm">
+              <option value="open">待处置</option>
+              <option value="investigating">处置中</option>
+              <option value="escalated">已上报</option>
+              <option value="feedback">已反馈</option>
+              <option value="resolved">已闭环</option>
+              <option value="closed">已归档</option>
+            </select>
+          </div>
+          <div class="col-12">
+            <label class="form-label small text-muted mb-1" for="aiRiskDetailNote">处置备注</label>
+            <textarea id="aiRiskDetailNote" class="form-control form-control-sm" rows="3"
+                      placeholder="可填写处置过程、责任人、结果"></textarea>
+          </div>
+        </div>
+        <div class="pf-inbox-line mt-3">
+          <div class="pf-cell-sub" id="aiRiskDetailHint">待更新</div>
+          <button type="button" class="pf-btn pf-btn--primary" id="aiRiskDetailSaveStatus">更新状态</button>
+        </div>
+      </div>
     </div>
   </div>
 </div>
@@ -144,360 +299,458 @@
 
 {% block scripts %}
 <script>
-(function () {
-  function esc(s) {
-    return String(s == null ? "" : s)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-  async function apiGet(url) {
-    const r = await fetch(url, { credentials: "same-origin", cache: "no-store" });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok || d.ok === false) throw new Error(d.message || "请求失败");
-    return d;
-  }
-  async function apiPost(url, body) {
-    const r = await fetch(url, {
-      method: "POST",
-      credentials: "same-origin",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body || {}),
-    });
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok || d.ok === false) throw new Error(d.message || "请求失败");
-    return d;
-  }
-  function riskTypeText(t) {
-    if (t === "heart_abnormal") return "心率异常";
-    if (t === "wearable_health_ai") return "手环健康AI研判";
-    if (t === "band_removed_or_offline") return "手环摘除/离线";
-    if (t === "blindspot_linger") return "盲区滞留";
-    if (t === "blindspot_multisensor") return "盲区+多设备佐证";
-    if (t === "band_offline_multisensor") return "离线/摘除+多设备佐证";
-    return t || "—";
-  }
-  function bindButtons() {
-    document.querySelectorAll("[data-collab-trigger]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const id = btn.getAttribute("data-collab-trigger");
-        if (!id) return;
-        const old = btn.textContent;
-        btn.disabled = true;
-        btn.textContent = "联动中…";
-        try {
-          await apiPost(`/api/admin/student-ai/risks/${encodeURIComponent(id)}/collab-trigger`, {});
-          btn.textContent = "已联动";
-          await loadRisks();
-        } catch (e) {
-          btn.disabled = false;
-          btn.textContent = old || "触发盲区协同";
-        }
-      });
-    });
-
-    document.querySelectorAll("[data-risk-detail]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const id = btn.getAttribute("data-risk-detail");
-        if (!id) return;
-        await openDetailDrawer(id);
-      });
-    });
-  }
-
-  let _currentRiskId = null;
-  async function openDetailDrawer(riskId) {
-    _currentRiskId = String(riskId);
-    const meta = document.getElementById("aiRiskDetailMeta");
-    const base = document.getElementById("aiRiskDetailBase");
-    const device = document.getElementById("aiRiskDetailDevice");
-    const collab = document.getElementById("aiRiskDetailCollab");
-    const st = document.getElementById("aiRiskDetailStatus");
-    const toSt = document.getElementById("aiRiskDetailToStatus");
-    const hint = document.getElementById("aiRiskDetailHint");
-    if (meta) meta.textContent = "加载中…";
-    if (base) base.textContent = "—";
-    if (device) device.textContent = "—";
-    if (collab) collab.textContent = "—";
-    if (hint) hint.textContent = "—";
-
-    const off = document.getElementById("aiRiskDetailDrawer");
-    const inst = bootstrap.Offcanvas.getOrCreateInstance(off);
-    inst.show();
-
-    let item = null;
-    try {
-      const d = await apiGet(`/api/admin/student-ai/risks/${encodeURIComponent(_currentRiskId)}`);
-      item = d.item || {};
-      const ds = d.device_status || {};
-      if (meta) meta.textContent = `ID ${_currentRiskId} · ${esc(item.created_at || "—")} · 学生 ${esc(item.student_username || "—")}`;
-      if (st) {
-        st.textContent = esc(item.status || "open");
-        st.className = "badge " + (String(item.status) === "open" ? "text-bg-warning" : "text-bg-secondary");
-      }
-      if (toSt) toSt.value = String(item.status || "open");
-      if (base) {
-        const loc = [item.ble_zone_text || "", item.gps_coarse_place || ""].filter(Boolean).join(" / ") || "—";
-        const det = item.details && typeof item.details === "object" ? item.details : {};
-        const adm = det.analysis_for_admin ? String(det.analysis_for_admin) : "";
-        const src = det.source ? ` · 来源：${esc(String(det.source))}` : "";
-        base.innerHTML =
-          `风险类型：<strong>${esc(riskTypeText(item.risk_type))}</strong><br>` +
-          `心率/血氧：<strong>${esc(String(item.heart_rate == null ? "—" : item.heart_rate))}</strong> / <strong>${esc(String(item.spo2 == null ? "—" : item.spo2))}</strong><br>` +
-          `位置摘要：<strong>${esc(loc)}</strong>` +
-          (adm ? `<br><span class="text-muted small">管理员研判摘要</span><br><strong class="small">${esc(adm)}</strong>` : "") +
-          (src ? `<br><span class="small text-muted">${src}</span>` : "");
-      }
-      if (device) {
-        const h = ds.heart || {};
-        const b = ds.ble || {};
-        const g = ds.gps || {};
-        const gp = g.coarse_place ? ` · 粗略地点：${esc(g.coarse_place)}` : "";
-        device.innerHTML =
-          `心率：${esc(String(h.heart_rate == null ? "—" : h.heart_rate))} bpm · 血氧：${esc(String(h.spo2 == null ? "—" : h.spo2))}% · 更新：${esc(h.measured_at || "—")}<br>` +
-          `BLE：${esc(b.status_text || "—")} · 区域：${esc(b.zone_text || "—")} · 更新：${esc(b.timestamp || "—")}<br>` +
-          `GPS：${esc(g.status_text || "—")} · 更新：${esc(g.timestamp || "—")}${gp}`;
-      }
-    } catch (e) {
-      if (meta) meta.textContent = "加载失败：" + (e.message || "未知错误");
+  (function () {
+    function esc(s) {
+      return String(s == null ? "" : s)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
     }
 
-    // 联动记录（脱敏）
-    try {
-      const d2 = await apiGet(`/api/admin/student-ai/risks/${encodeURIComponent(_currentRiskId)}/collab`);
-      const items = Array.isArray(d2.items) ? d2.items : [];
-      if (!items.length) {
-        if (collab) collab.textContent = "暂无联动记录";
-      } else {
-        if (collab) {
-          collab.innerHTML = items
-            .slice(0, 10)
+    function apiGet(url) {
+      return fetch(url, { credentials: "same-origin", cache: "no-store" })
+        .then((r) => r.json())
+        .then((j) => {
+          if (!j || !j.ok) throw new Error((j && j.message) || "加载失败");
+          return j;
+        });
+    }
+
+    function apiSend(url, method, body) {
+      return fetch(url, {
+        method: method || "GET",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json" },
+        body: body ? JSON.stringify(body) : undefined,
+      })
+        .then((r) => r.json())
+        .then((j) => {
+          if (!j || !j.ok) throw new Error((j && j.message) || "请求失败");
+          return j;
+        });
+    }
+
+    function shortTime(v) {
+      if (v == null || String(v).trim() === "") return "—";
+      return window.PF ? window.PF.time(v) : String(v).replace("T", " ").slice(0, 16);
+    }
+
+    function setNum(id, v) {
+      const el = document.getElementById(id);
+      if (el) el.textContent = v;
+    }
+
+    const DET_CN = {
+      blindzone_keywords: "盲区关键词",
+      keywords: "命中关键词",
+      linger_min: "滞留时长（分）",
+      absence_min: "缺席时长（分）",
+      solitude_count: "独处次数",
+      voice_hits: "语音命中次数",
+      evidence_count: "佐证数量",
+      source_count: "设备佐证数",
+      location_text: "位置描述",
+      location: "位置描述",
+      place: "位置描述",
+      coarse_place: "位置描述",
+      is_offline: "设备离线",
+      is_removed: "设备摘除",
+      blindzone: "处于盲区",
+      is_blindzone: "处于盲区",
+      student_no: "学籍号",
+      class_name: "班级",
+    };
+    const SKIP_DET = {
+      blindzone_keywords: 1, keywords: 1, evidence_count: 1, source_count: 1,
+      location_text: 1, location: 1, place: 1, coarse_place: 1,
+    };
+    const SRC_CN = {
+      ble: "蓝牙定位",
+      gps: "卫星定位",
+      gate: "闸机记录",
+      camera: "视频取证",
+      voice: "语音取证",
+      heart: "心率数据",
+      wearable: "手环数据",
+    };
+
+    function fmtDetVal(v) {
+      if (v === true) return "是";
+      if (v === false) return "否";
+      if (v == null || v === "") return "—";
+      if (typeof v === "object") return JSON.stringify(v);
+      return String(v);
+    }
+
+    const RISK_STATUS_CN = {
+      open: "待处置",
+      pending: "待处置",
+      investigating: "处置中",
+      escalated: "已上报",
+      feedback: "已反馈",
+      resolved: "已闭环",
+      closed: "已归档",
+    };
+    const RISK_STATUS_TONE = {
+      待处置: "warn",
+      处置中: "info",
+      已上报: "high",
+      已反馈: "info",
+      已闭环: "ok",
+      已归档: "mute",
+    };
+
+    function statusCn(s) {
+      const k = String(s || "open").trim().toLowerCase();
+      return RISK_STATUS_CN[k] || (/[一-龥]/.test(k) ? k : "待处置");
+    }
+
+    function statusTag(s) {
+      const label = statusCn(s);
+      return '<span class="pf-tag pf-tag--' + (RISK_STATUS_TONE[label] || "mute") + '">' + esc(label) + "</span>";
+    }
+
+    function renderStats(items) {
+      const students = new Set();
+      let open = 0, closed = 0, collab = 0;
+      items.forEach((x) => {
+        if (x.student_username || x.student_id) students.add(String(x.student_username || x.student_id));
+        const st = String(x.status || "open").toLowerCase();
+        if (st === "resolved" || st === "closed" || st === "feedback") closed += 1;
+        else open += 1;
+        collab += Number(x.collab_count || 0);
+      });
+      setNum("asStatTotal", items.length);
+      setNum("asStatStudents", students.size);
+      setNum("asStatOpen", open);
+      setNum("asStatClosed", closed);
+      setNum("asStatCollab", collab);
+      setNum("aiRiskCount", items.length + " 条");
+    }
+
+    function riskTypeText(t) {
+      const k = String(t || "").trim();
+      const m = {
+        heart_rate: "心率异常",
+        device_offline: "设备离线",
+        blindzone_linger: "盲区滞留",
+        gate_absence_timeout: "闸机缺席超时",
+        solitude_freq_high: "独处频次偏高",
+        voice_level2_hit: "语音敏感命中",
+      };
+      return m[k] || "综合研判";
+    }
+
+    function loadRisks() {
+      const st = document.getElementById("fltStatus").value || "";
+      const q = new URLSearchParams();
+      if (st) q.set("status", st);
+      q.set("limit", "80");
+      const url = "/api/admin/student-ai/risks" + (q.toString() ? "?" + q.toString() : "");
+      apiGet(url)
+        .then((out) => {
+          const items = out.items || out.data || [];
+          const wantType = (document.getElementById("fltType").value || "").trim();
+          const wantStudent = (document.getElementById("fltStudentKw").value || "").trim();
+          const wantStart = (document.getElementById("fltStart").value || "").trim();
+          const wantEnd = (document.getElementById("fltEnd").value || "").trim();
+          const filtered = (Array.isArray(items) ? items : []).filter((x) => {
+            if (wantType && String(x.risk_type || "") !== wantType) return false;
+            if (wantStudent) {
+              const hay = (String(x.student_username || "") + " " + String(x.location_text || "")).toLowerCase();
+              if (!hay.includes(wantStudent.toLowerCase())) return false;
+            }
+            if (wantStart || wantEnd) {
+              const d = String(x.created_at || "").slice(0, 10);
+              if (wantStart && d && d < wantStart) return false;
+              if (wantEnd && d && d > wantEnd) return false;
+            }
+            return true;
+          });
+          renderStats(filtered);
+          const tb = document.getElementById("aiRiskRows");
+          const empty = document.getElementById("aiRiskEmpty");
+          if (!filtered.length) {
+            tb.innerHTML = "";
+            empty.classList.remove("d-none");
+            return;
+          }
+          empty.classList.add("d-none");
+          tb.innerHTML = filtered
             .map((x) => {
-              const cp = x.coarse_place ? ` · 粗略定位：${esc(x.coarse_place)}` : "";
+              const det = x.details && typeof x.details === "object" ? x.details : {};
+              const hr = x.heart_rate == null ? "—" : x.heart_rate;
+              const sp = x.spo2 == null ? "—" : x.spo2;
+              const loc = x.location_text || det.location_text || det.location || det.place || det.coarse_place || "—";
+              const flags = []
+                .concat(det.is_offline ? ["设备离线"] : [])
+                .concat(det.is_removed ? ["设备摘除"] : [])
+                .concat(det.blindzone || det.is_blindzone ? ["盲区滞留"] : [])
+                .concat(x.risk_type === "gate_absence_timeout" ? ["闸机缺席超时"] : [])
+                .concat(x.risk_type === "solitude_freq_high" ? ["独处频次偏高"] : [])
+                .concat(x.risk_type === "voice_level2_hit" ? ["语音敏感命中"] : []);
+              const collabN = Number(x.collab_count || 0);
               return (
-                `<div class="rounded-3 border p-2 mb-2 bg-white">` +
-                `<div class="small text-muted">时间：${esc(x.created_at || "—")} · 触发：${esc(x.trigger_mode || "admin_manual")}${cp}</div>` +
-                `<div class="small">摄像头：${esc(x.camera_summary || "—")}</div>` +
-                `<div class="small">密度：${esc(x.crowd_summary || "—")}</div>` +
-                `<div class="small">红外：${esc(x.infrared_summary || "—")}</div>` +
-                `<div class="small">语音：${esc(x.voice_summary || "—")}</div>` +
-                `</div>`
+                "<tr>" +
+                '<td><div class="pf-cell-main">' + esc(shortTime(x.created_at)) + "</div>" +
+                '<div class="pf-cell-sub">#' + esc(x.id) + "</div></td>" +
+                '<td><div class="pf-cell-main">' + esc(x.student_username || "学号 " + x.student_id) + "</div>" +
+                '<div class="pf-cell-sub">' + esc(riskTypeText(x.risk_type)) + "</div></td>" +
+                '<td><div class="pf-cell-main">' + esc(hr) + " 次/分</div>" +
+                '<div class="pf-cell-sub">' + esc(sp) + " 血氧</div></td>" +
+                '<td><div class="pf-cell-main">' + esc(loc) + "</div>" +
+                '<div class="pf-cell-sub">' + esc(flags.length ? flags.join(" · ") : "无附加佐证") + "</div></td>" +
+                "<td>" + statusTag(x.status) + "</td>" +
+                '<td class="text-end text-nowrap"><span class="pf-act-group">' +
+                '<button type="button" class="pf-act pf-act--mute" data-risk-detail="' + esc(x.id) + '">详情</button>' +
+                '<button type="button" class="pf-act pf-act--warn" data-collab-trigger="' + esc(x.id) + '">协同</button>' +
+                "</span>" +
+                '<div class="pf-cell-sub">' + (collabN ? "已联动 " + collabN + " 次" : "未联动") + "</div></td>" +
+                "</tr>"
               );
             })
             .join("");
+          bindButtons();
+        })
+        .catch((e) => {
+          const tb = document.getElementById("aiRiskRows");
+          const empty = document.getElementById("aiRiskEmpty");
+          renderStats([]);
+          tb.innerHTML = "";
+          empty.innerHTML =
+            '<svg class="i"><use href="#ic-alert"/></svg>加载失败：' + esc(e && e.message ? e.message : "请求失败");
+          empty.classList.remove("d-none");
+        });
+    }
+
+    function bindButtons() {
+      document.querySelectorAll("[data-risk-detail]").forEach((b) => {
+        b.onclick = () => openDetailDrawer(Number(b.getAttribute("data-risk-detail")));
+      });
+      document.querySelectorAll("[data-collab-trigger]").forEach((btn) => {
+        btn.onclick = () => {
+          const id = Number(btn.getAttribute("data-collab-trigger"));
+          if (!id) return;
+          const old = btn.textContent.trim();
+          btn.disabled = true;
+          btn.textContent = "联动中…";
+          apiSend("/api/admin/student-ai/risks/" + id + "/collab-trigger", "POST", {})
+            .then(() => {
+              btn.textContent = "已联动";
+              loadRisks();
+              openCollabList(id);
+            })
+            .catch((e) => {
+              btn.disabled = false;
+              btn.textContent = old || "协同";
+              alert(e && e.message ? e.message : "联动失败");
+            });
+        };
+      });
+    }
+
+    let drawer = null;
+    function getDrawer() {
+      const el = document.getElementById("aiRiskDetailDrawer");
+      if (!el) return null;
+      if (!drawer) drawer = new bootstrap.Offcanvas(el);
+      return drawer;
+    }
+
+    function openCollabList(riskId) {
+      apiGet("/api/admin/student-ai/risks/" + riskId + "/collab").then((out) => {
+        const box = document.getElementById("aiRiskDetailCollab");
+        if (!box) return;
+        const items = out.items || out.data || [];
+        if (!items.length) {
+          box.innerHTML = '<div class="pf-cell-sub">暂无取证记录</div>';
+          return;
         }
+        box.innerHTML = items
+          .map((r) => {
+            const det = r.details && typeof r.details === "object" ? r.details : {};
+            const statusTxt = r.status === "skipped" ? "已跳过" : r.status === "failed" ? "失败" : "成功";
+            const srcTxt = SRC_CN[String(r.source_type || "").toLowerCase()] || r.source_type || "协同取证";
+            return (
+              '<div class="pf-inbox-line">' +
+              "<div>" +
+              '<div class="pf-cell-main">#' + esc(r.id) + " · " + esc(srcTxt) + "</div>" +
+              '<div class="pf-cell-sub">' + esc(shortTime(r.created_at)) + " · " + esc(statusTxt) + "</div>" +
+              "</div>" +
+              '<div class="pf-cell-sub">' + esc(det.note || det.message || "") + "</div>" +
+              "</div>"
+            );
+          })
+          .join("");
+      });
+    }
+
+    function openDetailDrawer(riskId) {
+      if (!riskId) return;
+      apiGet("/api/admin/student-ai/risks/" + riskId).then((out) => {
+        const x = out.item || out.data || null;
+        if (!x) return;
+        const title = document.getElementById("aiRiskDetailDrawerTitle");
+        if (title) {
+          title.textContent = "#" + x.id + " · " + (x.student_username || "学号 " + x.student_id) +
+            " · " + riskTypeText(x.risk_type);
+        }
+        const meta = document.getElementById("aiRiskDetailMeta");
+        if (meta) meta.textContent = "研判时间：" + shortTime(x.created_at) + " · 最近更新：" + shortTime(x.updated_at);
+        const base = document.getElementById("aiRiskDetailBase");
+        const det = x.details && typeof x.details === "object" ? x.details : {};
+        const rows = [];
+        rows.push(["学号", x.student_username || "—"]);
+        rows.push(["风险类型", riskTypeText(x.risk_type)]);
+        rows.push(["处置状态", statusCn(x.status)]);
+        rows.push(["备注", x.note || "—"]);
+        rows.push(["盲区关键词", det.blindzone_keywords || det.keywords || "—"]);
+        rows.push(["佐证数量", det.evidence_count || det.source_count || "—"]);
+        Object.keys(det)
+          .filter((k) => !SKIP_DET[k] && DET_CN[k])
+          .slice(0, 6)
+          .forEach((k) => rows.push([DET_CN[k], fmtDetVal(det[k])]));
+        if (base) {
+          base.innerHTML = rows
+            .map(
+              (r) =>
+                '<div class="pf-inbox-line"><div class="pf-cell-main">' + esc(r[0]) +
+                '</div><div class="pf-cell-sub">' + esc(r[1]) + "</div></div>"
+            )
+            .join("");
+        }
+        const device = document.getElementById("aiRiskDetailDevice");
+        if (device) {
+          device.innerHTML =
+            '<div class="pf-cell-main">' + esc((x.heart_rate == null ? "—" : x.heart_rate) + " 次/分 · 血氧 " + (x.spo2 == null ? "—" : x.spo2)) + "</div>" +
+            '<div class="pf-cell-sub">蓝牙区域：' + esc(x.ble_zone || x.ble_zone_text || "—") + "</div>" +
+            '<div class="pf-cell-sub">卫星坐标：' + (x.latitude == null || x.longitude == null ? "—" : esc(x.latitude + ", " + x.longitude)) + "</div>" +
+            '<div class="pf-cell-sub">地址：' + esc(x.address || "—") + "</div>";
+        }
+        const st = document.getElementById("aiRiskDetailStatus");
+        if (st) {
+          const label = statusCn(x.status);
+          st.className = "pf-tag pf-tag--" + (RISK_STATUS_TONE[label] || "mute");
+          st.textContent = label;
+        }
+        const sel = document.getElementById("aiRiskDetailToStatus");
+        if (sel && x.status) sel.value = String(x.status);
+        const hint = document.getElementById("aiRiskDetailHint");
+        if (hint) hint.textContent = "待更新";
+        const btn = document.getElementById("aiRiskDetailTrigger");
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "触发盲区协同";
+          btn.onclick = () => {
+            btn.disabled = true;
+            btn.textContent = "联动中…";
+            apiSend("/api/admin/student-ai/risks/" + x.id + "/collab-trigger", "POST", {})
+              .then(() => {
+                btn.textContent = "已联动";
+                loadRisks();
+                openCollabList(x.id);
+              })
+              .catch((e) => {
+                btn.disabled = false;
+                btn.textContent = "触发盲区协同";
+                alert(e && e.message ? e.message : "联动失败");
+              });
+          };
+        }
+        const save = document.getElementById("aiRiskDetailSaveStatus");
+        if (save) {
+          save.onclick = () => {
+            const to = document.getElementById("aiRiskDetailToStatus").value || "open";
+            const note = document.getElementById("aiRiskDetailNote").value || "";
+            const h2 = document.getElementById("aiRiskDetailHint");
+            if (h2) h2.textContent = "提交中…";
+            apiSend("/api/admin/student-ai/risks/" + x.id + "/status", "POST", { status: to, note: note })
+              .then(() => {
+                if (h2) h2.textContent = "已更新";
+                loadRisks();
+              })
+              .catch((e) => {
+                if (h2) h2.textContent = "更新失败：" + (e && e.message ? e.message : "请求失败");
+              });
+          };
+        }
+        openCollabList(x.id);
+        const dr = getDrawer();
+        if (dr) dr.show();
+      });
+    }
+
+    document.addEventListener("DOMContentLoaded", () => {
+      const toggle = document.getElementById("aiCfgToggleBtn");
+      const card = document.getElementById("aiCfgCard");
+      if (toggle && card) {
+        toggle.onclick = () => card.classList.toggle("d-none");
       }
-    } catch (e) {
-      if (collab) collab.textContent = "联动记录加载失败";
-    }
-  }
-
-  document.getElementById("aiRiskDetailSaveStatus")?.addEventListener("click", async () => {
-    const hint = document.getElementById("aiRiskDetailHint");
-    const toSt = document.getElementById("aiRiskDetailToStatus")?.value || "open";
-    const note = document.getElementById("aiRiskDetailNote")?.value || "";
-    if (!_currentRiskId) return;
-    const btn = document.getElementById("aiRiskDetailSaveStatus");
-    const old = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = "保存中…";
-    if (hint) hint.textContent = "提交中…";
-    try {
-      await apiPost(`/api/admin/student-ai/risks/${encodeURIComponent(_currentRiskId)}/status`, { status: toSt, note });
-      if (hint) hint.textContent = "已更新状态";
-      await loadRisks();
-      await openDetailDrawer(_currentRiskId);
-    } catch (e) {
-      if (hint) hint.textContent = "更新失败：" + (e.message || "未知错误");
-    } finally {
-      btn.disabled = false;
-      btn.textContent = old || "保存状态";
-    }
-  });
-  async function loadRisks() {
-    const tb = document.getElementById("aiRiskRows");
-    if (!tb) return;
-    const status = document.getElementById("fltStatus")?.value || "";
-    const risk_type = document.getElementById("fltType")?.value || "";
-    const student_kw = document.getElementById("fltStudentKw")?.value || "";
-    const start_time = document.getElementById("fltStart")?.value || "";
-    const end_time = document.getElementById("fltEnd")?.value || "";
-    const qs =
-      `limit=80` +
-      (status ? `&status=${encodeURIComponent(status)}` : "") +
-      (risk_type ? `&risk_type=${encodeURIComponent(risk_type)}` : "") +
-      (student_kw ? `&student_kw=${encodeURIComponent(student_kw)}` : "") +
-      (start_time ? `&start_time=${encodeURIComponent(start_time)}` : "") +
-      (end_time ? `&end_time=${encodeURIComponent(end_time)}` : "");
-    const d = await apiGet("/api/admin/student-ai/risks?" + qs);
-    const items = Array.isArray(d.items) ? d.items : [];
-    if (!items.length) {
-      tb.innerHTML = '<tr><td colspan="7" class="text-center text-muted py-4">暂无高危记录</td></tr>';
-      return;
-    }
-    tb.innerHTML = items
-      .map((x) => {
-        const hr = x.heart_rate == null ? "—" : x.heart_rate;
-        const sp = x.spo2 == null ? "—" : x.spo2;
-        const loc = [x.ble_zone_text || "", x.gps_coarse_place || ""].filter(Boolean).join(" / ") || "—";
-        const flags = [];
-        if (Number(x.is_band_offline || 0) === 1) flags.push("离线");
-        if (Number(x.is_band_removed_suspected || 0) === 1) flags.push("疑似摘除");
-        if (Number(x.is_blindspot || 0) === 1) flags.push("盲区");
-        return `<tr>
-          <td class="ps-3 small text-muted">${esc(x.created_at || "—")}</td>
-          <td>${esc(x.student_username || "—")}</td>
-          <td><span class="badge text-bg-danger">${esc(riskTypeText(x.risk_type))}</span></td>
-          <td class="small">${esc(String(hr))} / ${esc(String(sp))}</td>
-          <td class="small">${esc(loc)}${flags.length ? `<div class="text-muted">[${esc(flags.join("、"))}]</div>` : ""}</td>
-          <td><span class="badge ${String(x.status || "") === "open" ? "text-bg-warning" : "text-bg-secondary"}">${esc(x.status || "open")}</span></td>
-          <td class="pe-3">
-            <button type="button" class="btn btn-sm btn-outline-secondary me-1" data-risk-detail="${esc(x.id)}">详情</button>
-            <button type="button" class="btn btn-sm btn-outline-primary" data-collab-trigger="${esc(x.id)}">触发盲区协同</button>
-            <span class="small text-muted ms-1">联动${esc(String(x.collab_count || 0))}次</span>
-          </td>
-        </tr>`;
-      })
-      .join("");
-    bindButtons();
-  }
-  document.getElementById("aiRiskRefreshBtn")?.addEventListener("click", () => {
-    loadRisks().catch(() => {});
-  });
-  document.getElementById("fltApply")?.addEventListener("click", () => {
-    loadRisks().catch(() => {});
-  });
-
-  // 配置面板
-  async function loadCfg() {
-    const d = await apiGet("/api/admin/student-ai/config");
-    const c = d.config || {};
-    const set = (id, v) => { const n = document.getElementById(id); if (n && v != null) n.value = String(v); };
-    set("cfgHrMin", c.hr_min);
-    set("cfgHrMax", c.hr_max);
-    set("cfgSpo2Min", c.spo2_min);
-    set("cfgBleStale", c.ble_stale_min);
-    set("cfgGpsStale", c.gps_stale_min);
-    set("cfgHeartStale", c.heart_stale_min);
-    set("cfgBlindKw", c.blindspot_keywords);
-    set("cfgBlindLinger", c.blindspot_linger_min);
-    set("cfgDedupe", c.dedupe_min);
-    set("cfgMultiWin", c.multi_signal_window_min);
-    set("cfgMultiMin", c.multi_signal_min_count);
-  }
-  document.getElementById("aiCfgToggleBtn")?.addEventListener("click", async () => {
-    const card = document.getElementById("aiCfgCard");
-    if (!card) return;
-    const opening = card.classList.contains("d-none");
-    card.classList.toggle("d-none");
-    if (opening) {
-      loadCfg().catch(() => {});
-    }
-  });
-  document.getElementById("aiCfgSaveBtn")?.addEventListener("click", async () => {
-    const hint = document.getElementById("aiCfgHint");
-    const cfg = {
-      hr_min: document.getElementById("cfgHrMin")?.value,
-      hr_max: document.getElementById("cfgHrMax")?.value,
-      spo2_min: document.getElementById("cfgSpo2Min")?.value,
-      ble_stale_min: document.getElementById("cfgBleStale")?.value,
-      gps_stale_min: document.getElementById("cfgGpsStale")?.value,
-      heart_stale_min: document.getElementById("cfgHeartStale")?.value,
-      blindspot_keywords: document.getElementById("cfgBlindKw")?.value,
-      blindspot_linger_min: document.getElementById("cfgBlindLinger")?.value,
-      dedupe_min: document.getElementById("cfgDedupe")?.value,
-      multi_signal_window_min: document.getElementById("cfgMultiWin")?.value,
-      multi_signal_min_count: document.getElementById("cfgMultiMin")?.value,
-    };
-    try {
-      const out = await apiPost("/api/admin/student-ai/config", { config: cfg });
-      if (hint) hint.textContent = "已保存：" + Object.keys(out.applied || {}).join("、");
-    } catch (e) {
-      if (hint) hint.textContent = "保存失败：" + (e.message || "未知错误");
-    }
-  });
-  document.getElementById("aiRiskScanBtn")?.addEventListener("click", async (e) => {
-    const btn = e.currentTarget;
-    const hint = document.getElementById("aiRiskHint");
-    const old = btn.textContent;
-    btn.disabled = true;
-    btn.textContent = "扫描中…";
-    if (hint) hint.textContent = "AI规则研判执行中…";
-    try {
-      const out = await apiPost("/api/admin/student-ai/scan", {});
-      if (hint) hint.textContent = `完成：新增 ${out.created_count || 0} 条高危日志`;
-      await loadRisks();
-    } catch (err) {
-      if (hint) hint.textContent = `扫描失败：${err.message || "未知错误"}`;
-    } finally {
-      btn.disabled = false;
-      btn.textContent = old || "执行研判扫描";
-    }
-  });
-  loadRisks().catch(() => {});
-})();
+      const saveBtn = document.getElementById("aiCfgSaveBtn");
+      const hint2 = document.getElementById("aiCfgHint");
+      if (saveBtn) {
+        saveBtn.onclick = () => {
+          const cfg = {
+            hr_min: Number(document.getElementById("cfgHrMin").value || 60),
+            spo2_min: Number(document.getElementById("cfgSpo2Min").value || 95),
+            hr_max: Number(document.getElementById("cfgHrMax").value || 100),
+            ble_stale_min: Number(document.getElementById("cfgBleStale").value || 10),
+            gps_stale_min: Number(document.getElementById("cfgGpsStale").value || 15),
+            heart_stale_min: Number(document.getElementById("cfgHeartStale").value || 20),
+            blindzone_keywords: (document.getElementById("cfgBlindKw").value || "").trim(),
+            blindzone_linger_min: Number(document.getElementById("cfgBlindLinger").value || 12),
+            dedupe_window_min: Number(document.getElementById("cfgDedupe").value || 15),
+            collab_window_min: Number(document.getElementById("cfgMultiWin").value || 6),
+            collab_min_sources: Number(document.getElementById("cfgMultiMin").value || 2),
+            gate_absence_t_class_min: Number(document.getElementById("cfgGateTClass").value || 45),
+            gate_absence_t_evening_min: Number(document.getElementById("cfgGateTEvening").value || 30),
+            gate_absence_t_weekend_min: Number(document.getElementById("cfgGateTWeekend").value || 20),
+            gate_evening_start: (document.getElementById("cfgGateEveningStart").value || "19:00").trim(),
+            gate_night_start: (document.getElementById("cfgGateNightStart").value || "22:00").trim(),
+            gate_night_end: (document.getElementById("cfgGateNightEnd").value || "06:30").trim(),
+            gate_block_windows: (document.getElementById("cfgGateBlockWindows").value || "").trim(),
+            solitude_window_sec: Number(document.getElementById("cfgSolitudeWindowSec").value || 300),
+            solitude_freq_n: Number(document.getElementById("cfgSolitudeFreqN").value || 3),
+            solitude_window_days: Number(document.getElementById("cfgSolitudeWindowDays").value || 7),
+            solitude_zones: (document.getElementById("cfgSolitudeZones").value || "").trim(),
+            voice_level1_types: (document.getElementById("cfgVoiceV1Types").value || "").trim(),
+            voice_level2_keywords: (document.getElementById("cfgVoiceV2Keywords").value || "").trim(),
+          };
+          if (hint2) hint2.textContent = "保存中…";
+          apiSend("/api/admin/student-ai/config", "POST", cfg)
+            .then((out) => {
+              if (hint2) hint2.textContent = "已保存：" + String((out && out.applied && out.applied.length) || 0) + " 项";
+            })
+            .catch((e) => {
+              if (hint2) hint2.textContent = "保存失败：" + (e && e.message ? e.message : "请求失败");
+            });
+        };
+      }
+      const rf = document.getElementById("aiRiskRefreshBtn");
+      if (rf) rf.onclick = () => loadRisks();
+      const fa = document.getElementById("fltApply");
+      if (fa) fa.onclick = () => loadRisks();
+      const scan = document.getElementById("aiRiskScanBtn");
+      if (scan) {
+        scan.onclick = () => {
+          const hint = document.getElementById("aiRiskHint");
+          if (hint) hint.textContent = "扫描中…";
+          apiSend("/api/admin/student-ai/scan", "POST", {})
+            .then((out) => {
+              const scannedN = Number((out && out.scanned) || 0);
+              const createdN = Number((out && out.created) || 0);
+              if (hint) hint.textContent = "完成：扫描 " + scannedN + " 人，新增 " + createdN + " 条";
+              loadRisks();
+            })
+            .catch((e) => {
+              if (hint) hint.textContent = "扫描失败：" + (e && e.message ? e.message : "请求失败");
+            });
+        };
+      }
+      loadRisks();
+    });
+  })();
 </script>
-
-<!-- 详情抽屉（仅管理员可见/可用） -->
-<div class="offcanvas offcanvas-end" tabindex="-1" id="aiRiskDetailDrawer" aria-labelledby="aiRiskDetailDrawerTitle">
-  <div class="offcanvas-header">
-    <h2 class="offcanvas-title h6 fw-bold" id="aiRiskDetailDrawerTitle">研判详情</h2>
-    <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="关闭"></button>
-  </div>
-  <div class="offcanvas-body">
-    <div class="small text-muted mb-2" id="aiRiskDetailMeta">—</div>
-
-    <div class="card card-soft border-0 shadow-sm mb-3">
-      <div class="card-body p-3">
-        <div class="d-flex justify-content-between align-items-center mb-2">
-          <div class="fw-semibold">基础信息</div>
-          <span class="badge text-bg-warning" id="aiRiskDetailStatus">open</span>
-        </div>
-        <div class="small text-muted" id="aiRiskDetailBase">—</div>
-      </div>
-    </div>
-
-    <div class="card card-soft border-0 shadow-sm mb-3">
-      <div class="card-body p-3">
-        <div class="fw-semibold mb-2">设备状态（脱敏）</div>
-        <div class="small text-muted" id="aiRiskDetailDevice">—</div>
-      </div>
-    </div>
-
-    <div class="card card-soft border-0 shadow-sm mb-3">
-      <div class="card-body p-3">
-        <div class="fw-semibold mb-2">盲区协同联动记录（脱敏）</div>
-        <div class="small text-muted" id="aiRiskDetailCollab">—</div>
-      </div>
-    </div>
-
-    <div class="card card-soft border-0 shadow-sm">
-      <div class="card-body p-3">
-        <div class="fw-semibold mb-2">状态更新（仅管理员）</div>
-        <div class="row g-2 align-items-end">
-          <div class="col-6">
-            <label class="form-label small text-muted mb-1">新状态</label>
-            <select id="aiRiskDetailToStatus" class="form-select form-select-sm">
-              <option value="open">open</option>
-              <option value="investigating">investigating</option>
-              <option value="resolved">resolved</option>
-            </select>
-          </div>
-          <div class="col-12">
-            <label class="form-label small text-muted mb-1">备注（可选）</label>
-            <input id="aiRiskDetailNote" class="form-control form-control-sm" placeholder="记录处置要点（仅管理员可见）">
-          </div>
-          <div class="col-12 d-grid">
-            <button type="button" class="btn btn-sm btn-primary" id="aiRiskDetailSaveStatus">保存状态</button>
-          </div>
-          <div class="col-12">
-            <div class="small text-muted" id="aiRiskDetailHint">—</div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</div>
 {% endblock %}
-

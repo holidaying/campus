@@ -1,0 +1,252 @@
+/* ============================================================
+   科技蓝白视觉层覆写（theme.css）
+   依据：《AI 校园安全监测平台 · 界面与导航设计规范 v0.1》§2 / §3.1
+   引入位置：必须在 style.css 之后（base.html 内一行 <link>）
+
+   分工（避免两处真源）：
+   1) style.css :root = 全站令牌源（品牌蓝 / 表面 / 描线 / 导航底）；
+   2) 本文件 = 组件层：把 --su-* / --ac-* / --st-* 指向同一套蓝白数值，
+      并补齐 5 个组件类（.app-btn、.stat-tile、.app-table-head、
+      .status-pill、.app-nav-group）；
+   3) 角色只裁剪导航项与数据范围，不换色：style.css 中的
+      body[data-role] / body.*-page 角色换色块已删除，全站统一蓝白。
+
+   注意：本文件数值需与 style.css :root 保持同步；改一处要改两处。
+   ============================================================ */
+
+:root {
+  /* —— 表面与描线（科技蓝白 · 浅色）—— */
+  --su-bg: #eaf1fa;          /* 页面底基色（body 实际用 style.css 的 --app-surface 渐变） */
+  --su-raised: #ffffff;      /* 工作面 */
+  --su-sunken: #f5f8fd;      /* 表头底 / 指标块底 / 次级卡底 */
+  --su-hover: #eaf2fd;       /* 行 hover、导航当前项 hover */
+  --su-line: #e4eaf4;        /* 1px 发丝线 */
+  --su-line-strong: #cbd8ea; /* 输入框边框、需强调的分隔 */
+  --su-ink: #16233a;         /* 主文本 / 数值 */
+  --su-ink-2: #4c5f7c;       /* 次级文本 / 表头 */
+  --su-ink-3: #8a9bb4;       /* 提示、分组标题、时间戳 */
+
+  /* —— 唯一强调色：品牌蓝 #1668ff（角色不换色，只此一个彩色主色）—— */
+  --ac-600: #1668ff;
+  --ac-500: #0b57e0;         /* hover 取深蓝，符合蓝系惯例 */
+  --ac-soft: rgba(22, 104, 255, .12);
+  --ac-ring: rgba(22, 104, 255, .35);
+
+  /* —— 风险与状态语义（L0–L3 色阶，只允许出现在数据上）—— */
+  --st-normal: #5e748f;  --st-normal-bg: #f1f5fa;  /* L0 正常 */
+  --st-warn:   #8f6400;  --st-warn-bg:   #fff5e0;  /* L1 关注 */
+  --st-alert:  #b45309;  --st-alert-bg:  #fff1e6;  /* L2 预警 */
+  --st-crit:   #c62828;  --st-crit-bg:   #fdebec;  /* L3 紧急 */
+  --st-ok:     #0e7a4a;  --st-ok-bg:     #e6f6ee;  /* 正向 / 已闭环 */
+
+  /* —— 字体：界面中文黑体，数字用 DIN 风格等宽 —— */
+  --f-ui: "Source Han Sans SC", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --f-data: "Bahnschrift", "DIN Alternate", "Segoe UI", var(--f-ui);
+
+  /* —— 圆角三级 / 阴影一档 / 间距用 8pt 栅格 —— */
+  --r-ctrl: 6px;
+  --r-surface: 10px;
+  --r-pill: 999px;
+  --sh-float: 0 1px 2px rgba(20, 60, 130, .07), 0 6px 16px rgba(20, 60, 130, .06);
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 24px; --sp-6: 32px;
+}
+
+/* ============================================================
+   1. .app-btn —— 此前无定义，按钮退化成浏览器默认样式
+   34px 高（.app-btn-sm 30px），focus 可见环，禁用态灰化
+   ============================================================ */
+.app-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 var(--sp-4);
+  border: 1px solid transparent;
+  border-radius: var(--r-ctrl);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+}
+
+.app-btn-sm {
+  height: 30px;
+  padding: 0 var(--sp-3);
+  font-size: 13px;
+}
+
+.app-btn:focus-visible {
+  outline: 2px solid var(--ac-ring);
+  outline-offset: 2px;
+}
+
+.app-btn-primary {
+  background-color: var(--ac-600);
+  border-color: var(--ac-600);
+  color: #fff;
+}
+.app-btn-primary:hover:not([disabled]) {
+  background-color: var(--ac-500);
+  border-color: var(--ac-500);
+}
+
+.app-btn-secondary {
+  background-color: var(--su-raised);
+  border-color: var(--su-line-strong);
+  color: var(--su-ink-2);
+}
+.app-btn-secondary:hover:not([disabled]) {
+  background-color: var(--su-hover);
+  border-color: var(--su-ink-3);
+  color: var(--su-ink);
+}
+
+.app-btn-danger {
+  background-color: var(--su-raised);
+  border-color: var(--su-line-strong);
+  color: var(--st-crit);
+}
+.app-btn-danger:hover:not([disabled]) {
+  background-color: var(--st-crit-bg);
+  border-color: var(--st-crit);
+}
+
+.app-btn[disabled] {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+/* ============================================================
+   2. .stat-tile —— 指标块：浅沉底 + 左侧 2px 色调竖条
+   内部沿用模板既有结构：.text-muted.small 标签 + .h3 数值
+   ============================================================ */
+.stat-tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--sp-1);
+  min-height: 76px;
+  padding: var(--sp-3) var(--sp-4);
+  padding-left: 14px;
+  background-color: var(--su-sunken);
+  border: 1px solid var(--su-line);
+  border-radius: var(--r-surface);
+}
+
+.stat-tile::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  border-radius: var(--r-surface) 0 0 var(--r-surface);
+  background-color: var(--su-ink-3);
+}
+
+.stat-tile .text-muted {
+  color: var(--su-ink-2) !important;
+  font-size: 12.5px;
+}
+
+.stat-tile .h3,
+.stat-tile .stat-value {
+  margin-top: 0 !important;
+  color: var(--su-ink);
+  font-family: var(--f-data);
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.stat-tile-primary::before { background-color: var(--ac-600); }
+.stat-tile-success::before { background-color: var(--st-ok); }
+.stat-tile-warning::before { background-color: var(--st-warn); }
+.stat-tile-danger::before  { background-color: var(--st-crit); }
+.stat-tile-danger .h3,
+.stat-tile-danger .stat-value { color: var(--st-crit); }
+
+/* ============================================================
+   3. .app-table-head —— 表头：沉底 + 发丝线 + 容器内吸附
+   选择器比 Bootstrap 的 .table>:not(caption)>*>* 更具体，可直接压过
+   ============================================================ */
+.app-table-head > tr > th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: 36px;
+  padding: 0 var(--sp-3) !important;
+  background-color: var(--su-sunken);
+  border-bottom: 1px solid var(--su-line-strong);
+  color: var(--su-ink-2);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .02em;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+/* ============================================================
+   4. .status-pill —— 状态胶囊：22px，颜色 + 文字双编码
+   open=进行中/提示，resolved=已闭环，closed=已终止
+   ============================================================ */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 10px;
+  border-radius: var(--r-pill);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  background-color: var(--st-normal-bg);
+  color: var(--st-normal);
+}
+
+.status-pill.status-open    { background-color: var(--st-warn-bg); color: var(--st-warn); }
+.status-pill.status-resolved{ background-color: var(--st-ok-bg);   color: var(--st-ok); }
+.status-pill.status-closed  { background-color: var(--st-normal-bg); color: var(--st-normal); }
+
+/* ============================================================
+   5. .app-nav-group —— 侧栏域分组容器与分组标题
+   仅新增包裹层样式；链接类 .app-sidebar-link 及其 is-active 态
+   仍由 style.css 负责，保证角色裁剪逻辑与路由完全不变。
+   ============================================================ */
+.app-nav-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.app-nav-group + .app-nav-group {
+  margin-top: var(--sp-2);
+}
+
+.app-nav-group-title {
+  padding: 10px 1rem 4px;
+  margin: 0 0.5rem;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: .08em;
+  color: var(--su-ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ============================================================
+   动效偏好：系统开启「减弱动态效果」时归零过渡
+   ============================================================ */
+@media (prefers-reduced-motion: reduce) {
+  .app-btn,
+  .app-table-head > tr > th {
+    transition: none;
+  }
+}

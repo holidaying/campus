@@ -2,8 +2,19 @@
 {% block content %}
 <div class="row g-4 kb-pc-page-row">
   <div class="col-12 col-xl-10 col-xxl-9 mx-auto kb-pc-page-main">
-    <h1 class="h4 fw-semibold kb-section-title mb-2">安全知识库</h1>
-    <p class="text-muted small mb-4">向知识库提问，获取规范处置与安全指引；下方为常用安全知识推荐。</p>
+    <div class="pf-page-head">
+      <div>
+        <h1 class="mb-1">安全知识库</h1>
+        <p>向知识库提问，获取规范处置与安全指引；下方为常用安全知识推荐。</p>
+      </div>
+    </div>
+
+    <div class="pf-stat-strip mb-3">
+      <div class="pf-stat pf-stat--lead"><span class="pf-stat-k">安全要点</span><strong class="pf-stat-v"><span>8</span></strong><span class="pf-stat-note">校规与安全预案</span></div>
+      <div class="pf-stat"><span class="pf-stat-k">热门主题</span><strong class="pf-stat-v"><span>5</span></strong><span class="pf-stat-note">检索频次最高</span></div>
+      <div class="pf-stat"><span class="pf-stat-k">安全公告</span><strong class="pf-stat-v"><span>2</span></strong><span class="pf-stat-note">保卫处最新发布</span></div>
+      <div class="pf-stat pf-stat--ok"><span class="pf-stat-k">检索方式</span><strong class="pf-stat-v"><span>问答</span></strong><span class="pf-stat-note">输入自然语言即可</span></div>
+    </div>
 
     <div class="card card-soft border-0 shadow-sm mb-4 kb-pc-search-card">
       <div class="card-body p-4">
@@ -16,7 +27,7 @@
       </div>
     </div>
 
-    <h2 class="h5 kb-section-title mb-2">安全知识推荐</h2>
+    <h2 class="pf-sec-title">安全知识推荐</h2>
     <p class="text-muted small mb-3">以下 8 条为校园常见安全要点，可上下滚动浏览；点击「查看完整内容」展开详情。</p>
 
     <div class="kb-recommend-scroll pe-1 kb-pc-rec-scroll">
@@ -71,7 +82,7 @@
           <p class="kb-rec-summary">实验前检查设备与通风，规范穿戴防护；危险品专柜管理，严禁饮食与擅离操作台。</p>
           <a class="kb-rec-toggle collapsed" data-bs-toggle="collapse" href="#kbRec5" role="button" aria-expanded="false" aria-controls="kbRec5">查看完整内容</a>
           <div class="collapse kb-rec-full" id="kbRec5">
-            进入实验室须遵守操作规程，了解化学品 MSDS 与应急处置措施。用电设备远离水源，离开前关闭电源与气源。发生少量泄漏按预案吸附或中和，大量泄漏立即撤离并报告。实训车间注意机械防护与急停按钮位置，禁止佩戴宽松饰物。学校应定期检查消防设施与洗眼器，保留巡检记录。
+            进入实验室须遵守操作规程，了解化学品安全说明书与应急处置措施。用电设备远离水源，离开前关闭电源与气源。发生少量泄漏按预案吸附或中和，大量泄漏立即撤离并报告。实训车间注意机械防护与急停按钮位置，禁止佩戴宽松饰物。学校应定期检查消防设施与洗眼器，保留巡检记录。
           </div>
         </div>
       </div>
@@ -128,7 +139,7 @@
     <div class="card card-soft border-0 shadow-sm kb-pc-side-card">
       <div class="card-header kb-pc-side-head border-0">最新安全公告</div>
       <div class="card-body small text-muted">
-        <p class="mb-2">平台已接入监控 AI 研判与短信 Webhook，请保持值班手机畅通。</p>
+        <p class="mb-2">平台已接入监控智能研判与短信推送通道，请保持值班手机畅通。</p>
         <p class="mb-0">本周保卫处将抽查各楼宇消防通道，请配合自检。</p>
       </div>
     </div>

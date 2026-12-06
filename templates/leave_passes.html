@@ -1,0 +1,460 @@
+{% extends "base.html" %}
+{% block title %}请假录入 · 班主任{% endblock %}
+
+{% block content %}
+<!-- 页头：只留一句规则说明，视觉重量让给下面的统计与列表 -->
+<div class="pf-page-head">
+  <div>
+    <h1>请假与校历例外</h1>
+    <p>请假单时间段一旦覆盖出校刷卡时刻，闸机线超时告警立即豁免；撤销后豁免失效，按实际未归时长重新分级</p>
+  </div>
+  <div class="pf-panel-tools">
+    <span class="pf-panel-note" id="scopeHint">可见范围：加载中…</span>
+    <button type="button" class="pf-btn" id="btnReload">
+      <svg class="i"><use href="#ic-refresh"/></svg>刷新
+    </button>
+  </div>
+</div>
+
+<!-- 一、统计层：先总览后明细，口径与下方列表一致 -->
+<div class="pf-stat-strip">
+  <div class="pf-stat pf-stat--lead">
+    <div class="pf-stat-k">请假单总数</div>
+    <div class="pf-stat-v pf-num" id="stTotal">0<span>张</span></div>
+    <div class="pf-stat-note">当前筛选结果内</div>
+  </div>
+  <div class="pf-stat pf-stat--warn">
+    <div class="pf-stat-k">生效中</div>
+    <div class="pf-stat-v pf-num" id="stActive">0<span>张</span></div>
+    <div class="pf-stat-note">闸机线豁免中</div>
+  </div>
+  <div class="pf-stat pf-stat--ok">
+    <div class="pf-stat-k">已销假</div>
+    <div class="pf-stat-v pf-num" id="stReturned">0<span>张</span></div>
+    <div class="pf-stat-note">学生已返校确认</div>
+  </div>
+  <div class="pf-stat pf-stat--high">
+    <div class="pf-stat-k">已撤销</div>
+    <div class="pf-stat-v pf-num" id="stCancelled">0<span>张</span></div>
+    <div class="pf-stat-note">豁免失效，可能补发告警</div>
+  </div>
+  <div class="pf-stat">
+    <div class="pf-stat-k">今日录入</div>
+    <div class="pf-stat-v pf-num" id="stToday">0<span>张</span></div>
+    <div class="pf-stat-note">按录入日期统计</div>
+  </div>
+  <div class="pf-stat">
+    <div class="pf-stat-k">校历例外日</div>
+    <div class="pf-stat-v pf-num" id="stCalendar">0<span>天</span></div>
+    <div class="pf-stat-note">改写星期默认档位</div>
+  </div>
+</div>
+
+<!-- 二、主列表：请假单 -->
+<section class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">请假单列表 <span class="pf-count" id="leaveCount">0 条</span></h2>
+    <span class="pf-panel-note" id="gateHint">闸机线：豁免中 - / 未归 -</span>
+  </div>
+  <div class="pf-filter">
+    <select id="fStatus" class="form-select form-select-sm">
+      <option value="">状态（全部）</option>
+      <option value="active">生效中</option>
+      <option value="returned">已销假</option>
+      <option value="cancelled">已撤销</option>
+    </select>
+    <input id="fQuery" class="form-control form-control-sm" placeholder="学号 / 姓名 / 班级 / 事由">
+    <button type="button" class="pf-btn pf-btn--primary" id="btnQuery">查询</button>
+    <button type="button" class="pf-btn" id="btnReset">重置</button>
+    <span class="pf-panel-note ms-auto">销假 / 撤销仅作用于「生效中」的单据{% if not is_admin %}；你只能处理本班学生{% endif %}，留空显示最近 100 条</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle admin-table">
+      <thead>
+        <tr>
+          <th>学生</th>
+          <th>起止时间</th>
+          <th>事由</th>
+          <th>录入人</th>
+          <th>状态</th>
+          <th class="text-end">操作</th>
+        </tr>
+      </thead>
+      <tbody id="leaveTbody">
+        <tr><td colspan="6"><div class="pf-empty">加载中…</div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- 三、录入表单：属于操作区，放在主列表之后 -->
+<section class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">录入请假单</h2>
+    <span class="pf-panel-note">先选人，再定起止时间，最后写事由</span>
+  </div>
+  <div class="card-body py-3">
+    <div class="row g-2">
+      <div class="col-12 col-md-3">
+        <label class="form-label small text-muted">1. 选人（学号 / 姓名 / 班级）</label>
+        <div class="d-flex gap-1">
+          <input id="fSearch" class="form-control form-control-sm" placeholder="输入关键字">
+          <button type="button" class="pf-btn" id="btnSearch" style="white-space:nowrap">搜索</button>
+        </div>
+      </div>
+      <div class="col-12 col-md-3">
+        <label class="form-label small text-muted">2. 选择学生</label>
+        <select id="fStudent" class="form-select form-select-sm"></select>
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small text-muted">3. 开始时间</label>
+        <input id="fStart" type="datetime-local" class="form-control form-control-sm">
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label small text-muted">4. 结束时间</label>
+        <input id="fEnd" type="datetime-local" class="form-control form-control-sm">
+      </div>
+      <div class="col-12 col-md-2 d-flex align-items-end">
+        <button type="button" class="pf-btn pf-btn--primary w-100 justify-content-center" id="btnCreate">5. 录入请假单</button>
+      </div>
+      <div class="col-12">
+        <label class="form-label small text-muted">6. 事由（去向 + 时段，勿写诊断语）</label>
+        <input id="fReason" class="form-control form-control-sm" maxlength="200" placeholder="例：下午第二节课后由家长接走出院复查，16:30 前回校销假">
+      </div>
+      <div class="col-12">
+        <span class="small text-muted" id="hintPass">待录入</span>
+      </div>
+      <div class="col-12">
+        <span class="pf-panel-note">合规提示：事由只写「去向 + 时段」类信息（如「下午体育课离校就医」），不得填写病情诊断、家庭矛盾等敏感个人信息；录入与撤销均记入操作审计。</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 四、校历例外日：表单 + 列表同面板 -->
+<section class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">校历例外日 <span class="pf-count" id="calendarCount">0 条</span></h2>
+    <span class="pf-panel-note">调休放假按周末档、不判非放行时段；周末补班按教学日档、判非放行时段</span>
+  </div>
+  <div class="pf-filter">
+    <label class="pf-panel-note" for="cDate">例外日期</label>
+    <input id="cDate" type="date" class="form-control form-control-sm">
+    <label class="pf-panel-note" for="cType">类型</label>
+    <select id="cType" class="form-select form-select-sm">
+      <option value="off">调休放假（按周末档，不判非放行时段）</option>
+      <option value="school">周末补班（按教学日档，判非放行时段）</option>
+    </select>
+    <input id="cReason" class="form-control form-control-sm" maxlength="120" placeholder="说明：例 国庆调休放假 / 周六补周三课表">
+    <button type="button" class="pf-btn pf-btn--primary" id="btnCalendar">保存例外日</button>
+    <span class="pf-panel-note ms-auto" id="hintCalendar">同日期重复保存会覆盖原记录</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle admin-table">
+      <thead>
+        <tr>
+          <th>日期</th>
+          <th>类型</th>
+          <th>说明</th>
+          <th>录入人</th>
+          <th class="text-end">操作</th>
+        </tr>
+      </thead>
+      <tbody id="calendarTbody">
+        <tr><td colspan="5"><div class="pf-empty">暂无例外日</div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if is_admin %}
+<!-- 五、归属维护：仅管理员可见 -->
+<section class="pf-panel">
+  <div class="pf-panel-head">
+    <h2 class="pf-panel-title">班主任-班级归属</h2>
+    <span class="pf-panel-note">未分配班级即无任何可见数据；改派即时生效并记入审计</span>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle admin-table">
+      <thead>
+        <tr>
+          <th>班级</th>
+          <th>学生数</th>
+          <th>班主任</th>
+          <th class="text-end">操作</th>
+        </tr>
+      </thead>
+      <tbody id="classTbody">
+        <tr><td colspan="4"><div class="pf-empty">加载中…</div></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="pf-panel-note px-3 pb-3 pt-2" id="hintClass"></p>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const PF = window.PF;
+  const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const STATUS_CN = { active: "生效中", returned: "已销假", cancelled: "已撤销" };
+  const STATUS_TONE = { active: "warn", returned: "ok", cancelled: "high" };
+  const DAY_CN = { off: "调休放假", school: "周末补班" };
+
+  const pad = (n) => String(n).padStart(2, "0");
+  function localStamp(d) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+  const now = new Date();
+  const todayKey = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  $("fStart").value = localStamp(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 8, 0));
+  $("fEnd").value = localStamp(new Date(now.getFullYear(), now.getMonth(), now.getDate(), 18, 0));
+  $("cDate").value = todayKey;
+
+  async function req(url, opt) {
+    const res = await fetch(url, opt);
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || data.ok === false) throw new Error(data.message || ("HTTP " + res.status));
+    return data;
+  }
+
+  function pill(status) {
+    return PF.tag(STATUS_CN[status] || status || "-", STATUS_TONE[status] || "mute");
+  }
+
+  function renderGate(scan) {
+    if (!scan) return;
+    $("gateHint").textContent = `闸机线：豁免中 ${scan.waived ?? "-"} / 本轮恢复计时 ${scan.unwaived ?? "-"} / 本轮告警 ${scan.alerts ?? "-"}`;
+  }
+
+  // scope：null=管理员（全校）；数组=教师负责班级；空数组=未分配，页面只读不可录入
+  function renderScope(scope) {
+    const el = $("scopeHint");
+    if (!el || scope === undefined) return;
+    if (scope === null) el.textContent = "可见范围：全校（管理员）";
+    else if (scope.length) el.textContent = "本班范围：" + scope.join("、");
+    else el.textContent = "可见范围：尚未分配班级，请联系管理员在本页「班主任-班级归属」中分配后再录入";
+  }
+
+  async function loadPasses() {
+    const q = `/api/leave/passes?limit=100&status=${encodeURIComponent($("fStatus").value || "")}&q=${encodeURIComponent($("fQuery").value || "")}`;
+    const d = await req(q);
+    renderScope(d.scope);
+    const items = d.items || [];
+    const calendar = d.calendar || [];
+    // 统计在前端按返回 items 聚合，接口 counts 不作依据
+    const agg = { active: 0, returned: 0, cancelled: 0 };
+    let todayCount = 0;
+    items.forEach((it) => {
+      if (agg[it.status] !== undefined) agg[it.status] += 1;
+      if (String(it.created_at || "").slice(0, 10) === todayKey) todayCount += 1;
+    });
+    PF.fillStats({
+      total: items.length,
+      active: agg.active,
+      returned: agg.returned,
+      cancelled: agg.cancelled,
+      today: todayCount,
+      calendar: calendar.length
+    }, [
+      ["total", "stTotal", "张"], ["active", "stActive", "张"], ["returned", "stReturned", "张"],
+      ["cancelled", "stCancelled", "张"], ["today", "stToday", "张"], ["calendar", "stCalendar", "天"]
+    ]);
+    PF.setCount("leaveCount", items.length, "条");
+    const tb = $("leaveTbody");
+    tb.innerHTML = "";
+    if (!items.length) {
+      PF.empty(tb, 6, "暂无请假单，可在下方「录入请假单」中新增");
+    } else {
+      items.forEach((it) => {
+        const canAct = it.status === "active";
+        const off = canAct ? "" : " pf-act--mute";
+        const lock = canAct ? "" : " disabled title=\"仅「生效中」的单据可操作\"";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>
+            <div class="pf-cell-main">${esc(it.name || "已删除学生")}</div>
+            <div class="pf-cell-sub">${esc(it.student_no || "无学号")} · ${esc(it.grade_class || "未分班")} · <span class="pf-id">#${it.id}</span></div>
+          </td>
+          <td class="text-nowrap">
+            <div class="pf-cell-main">${esc(PF.time(it.start_at))}</div>
+            <div class="pf-cell-sub">至 ${esc(PF.time(it.end_at))}</div>
+          </td>
+          <td>${esc(PF.clip(it.reason || "未填写事由", 26))}</td>
+          <td class="text-nowrap">${esc(it.operator || "-")}</td>
+          <td>${pill(it.status)}</td>
+          <td class="text-end">
+            <div class="pf-act-group">
+              <button type="button" class="pf-act${off}" data-act="returned" data-id="${it.id}"${lock}>销假</button>
+              <button type="button" class="pf-act pf-act--warn${off}" data-act="cancelled" data-id="${it.id}"${lock}>撤销</button>
+            </div>
+          </td>`;
+        tb.appendChild(tr);
+      });
+    }
+    renderCalendar(calendar);
+  }
+
+  function renderCalendar(rows) {
+    const tb = $("calendarTbody");
+    PF.setCount("calendarCount", rows.length, "条");
+    tb.innerHTML = "";
+    if (!rows.length) {
+      PF.empty(tb, 5, "暂无例外日（按星期自动判断）");
+      return;
+    }
+    rows.forEach((r) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><div class="pf-cell-main pf-num">${esc(r.calendar_date)}</div>
+            <div class="pf-cell-sub">${esc(r.day_type === "off" ? "周末档" : "教学日档")}</div></td>
+        <td>${PF.tag(DAY_CN[r.day_type] || r.day_type, r.day_type === "off" ? "ok" : "info")}</td>
+        <td>${esc(r.reason || "未填写说明")}</td>
+        <td class="text-nowrap">${esc(r.operator || "-")}</td>
+        <td class="text-end">
+          <div class="pf-act-group">
+            <button type="button" class="pf-act pf-act--warn" data-del="${esc(r.calendar_date)}">删除</button>
+          </div>
+        </td>`;
+      tb.appendChild(tr);
+    });
+  }
+
+  async function loadStudents(kw) {
+    const d = await req(`/api/leave/students?q=${encodeURIComponent(kw || "")}&limit=30`);
+    if (d.message) $("hintPass").textContent = d.message;
+    const sel = $("fStudent");
+    sel.innerHTML = "";
+    d.items.forEach((s) => {
+      const op = document.createElement("option");
+      op.value = s.id;
+      op.textContent = `${s.student_no || "无学号"} · ${s.name} · ${s.grade_class || "未分班"}`;
+      sel.appendChild(op);
+    });
+    if (!d.items.length) sel.innerHTML = '<option value="">未匹配到学生</option>';
+  }
+
+  $("btnSearch").addEventListener("click", () => loadStudents($("fSearch").value.trim()).catch((e) => { $("hintPass").textContent = e.message; }));
+  $("fSearch").addEventListener("keydown", (e) => { if (e.key === "Enter") $("btnSearch").click(); });
+  $("btnQuery").addEventListener("click", () => loadPasses().catch((e) => { $("hintPass").textContent = e.message; }));
+  $("btnReload").addEventListener("click", () => loadPasses().catch((e) => { $("hintPass").textContent = e.message; }));
+  $("fStatus").addEventListener("change", () => $("btnQuery").click());
+  $("btnReset").addEventListener("click", () => { $("fQuery").value = ""; $("fStatus").value = ""; $("btnQuery").click(); });
+
+  $("btnCreate").addEventListener("click", async () => {
+    $("hintPass").textContent = "提交中…";
+    try {
+      const d = await req("/api/leave/passes", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          student_id: Number($("fStudent").value),
+          start_at: $("fStart").value,
+          end_at: $("fEnd").value,
+          reason: $("fReason").value.trim()
+        })
+      });
+      $("hintPass").textContent = `已录入 #${d.id}：${d.student_name}（${d.grade_class || "未分班"}）；闸机线已重跑`;
+      $("fReason").value = "";
+      renderGate(d.scan);
+      await loadPasses();
+    } catch (e) { $("hintPass").textContent = "录入失败：" + e.message; }
+  });
+
+  $("leaveTbody").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-act]");
+    if (!btn || btn.disabled) return;
+    const act = btn.dataset.act;
+    if (act === "cancelled" && !confirm("撤销后该生豁免立即失效，系统将按实际未归时长重新分级并可能补发告警，确认撤销？")) return;
+    btn.disabled = true;
+    $("hintPass").textContent = act === "returned" ? "销假中…" : "撤销并重跑闸机线…";
+    try {
+      const d = await req(`/api/leave/passes/${btn.dataset.id}/action`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: act })
+      });
+      $("hintPass").textContent = `#${d.id} 已${act === "returned" ? "销假" : "撤销"}；恢复计时 ${d.scan?.unwaived ?? 0} 条，本轮告警 ${d.scan?.alerts ?? 0} 条`;
+      renderGate(d.scan);
+      await loadPasses();
+    } catch (err) { $("hintPass").textContent = "操作失败：" + err.message; await loadPasses().catch(() => {}); }
+  });
+
+  $("calendarTbody").addEventListener("click", async (e) => {
+    const btn = e.target.closest("button[data-del]");
+    if (!btn) return;
+    if (!confirm(`删除例外日 ${btn.dataset.del} 后将恢复按星期判断，确认？`)) return;
+    try {
+      const d = await req(`/api/leave/calendar?date=${encodeURIComponent(btn.dataset.del)}`, { method: "DELETE" });
+      $("hintCalendar").textContent = `已删除 ${d.calendar_date}，闸机线已重跑`;
+      renderGate(d.scan);
+      await loadPasses();
+    } catch (err) { $("hintCalendar").textContent = "删除失败：" + err.message; }
+  });
+
+  $("btnCalendar").addEventListener("click", async () => {
+    $("hintCalendar").textContent = "保存中…";
+    try {
+      const d = await req("/api/leave/calendar", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ calendar_date: $("cDate").value, day_type: $("cType").value, reason: $("cReason").value.trim() })
+      });
+      $("hintCalendar").textContent = `已保存 ${d.calendar_date}：${DAY_CN[d.day_type]}，闸机线已重跑`;
+      renderGate(d.scan);
+      await loadPasses();
+    } catch (e) { $("hintCalendar").textContent = "保存失败：" + e.message; }
+  });
+
+  // 管理员：班主任-班级归属维护（该面板仅管理员渲染，故需判空）
+  const classTb = $("classTbody");
+  async function loadClasses() {
+    const d = await req("/api/leave/classes");
+    classTb.innerHTML = "";
+    if (!d.items.length) {
+      PF.empty(classTb, 4, "暂无班级（请先导入学生主档）");
+      return;
+    }
+    const opts = (cur) => ['<option value="">未分配</option>']
+      .concat((d.teachers || []).map((t) => `<option value="${esc(t.username)}"${t.username === cur ? " selected" : ""}>${esc(t.display_name)}（${esc(t.username)}）</option>`))
+      .join("");
+    d.items.forEach((r) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = `
+        <td><div class="pf-cell-main">${esc(r.class_name)}</div></td>
+        <td class="pf-num">${r.student_count}<span class="pf-id"> 人</span></td>
+        <td><select class="form-select form-select-sm" data-pick="${esc(r.class_name)}">${opts(r.teacher_username || "")}</select></td>
+        <td class="text-end">
+          <div class="pf-act-group">
+            <button type="button" class="pf-act" data-save="${esc(r.class_name)}">保存</button>
+          </div>
+        </td>`;
+      classTb.appendChild(tr);
+    });
+  }
+  if (classTb) {
+    classTb.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button[data-save]");
+      if (!btn) return;
+      const cls = btn.dataset.save;
+      const sel = classTb.querySelector(`select[data-pick="${cls}"]`);
+      $("hintClass").textContent = "保存中…";
+      try {
+        const d = await req("/api/leave/classes", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ class_name: cls, teacher_username: sel ? sel.value : "" })
+        });
+        $("hintClass").textContent = d.teacher_username ? `${cls} 已分配给 ${d.teacher_username}` : `${cls} 已解除归属，该班学生对本级教师不可见`;
+        await loadClasses();
+      } catch (err) { $("hintClass").textContent = "保存失败：" + err.message; }
+    });
+    loadClasses().catch((e) => { $("hintClass").textContent = "归属加载失败：" + e.message; });
+  }
+
+  loadStudents("").catch(() => {});
+  loadPasses().catch((e) => { PF.empty($("leaveTbody"), 6, "加载失败：" + e.message); });
+})();
+</script>
+{% endblock %}

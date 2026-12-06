@@ -1,18 +1,17 @@
 /**
- * 硬件数据可视化页 — 青色卡通风 / 清爽科技风（适配浅色主内容区）
+ * 硬件数据可视化页 — 科技蓝白（角色不换色，仅按业务域分组）
  */
 
 .hw-page {
-  font-family: "Nunito", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --hw-cyan: #00b8c4;
-  --hw-cyan-bright: #00d4d8;
-  --hw-cyan-dim: rgba(0, 168, 150, 0.12);
-  --hw-danger: #e63946;
-  --hw-warn: #f4a261;
-  --hw-text: #1a3a3a;
-  --hw-muted: #5c7a7a;
-  --hw-card-bg: linear-gradient(145deg, #ffffff 0%, #f0fdfb 100%);
-  --hw-border: rgba(0, 168, 150, 0.28);
+  --hw-cyan: #1668ff;
+  --hw-cyan-bright: #0b57e0;
+  --hw-cyan-dim: rgba(22, 104, 255, 0.10);
+  --hw-danger: #c62828;
+  --hw-warn: #b45309;
+  --hw-text: #16233a;
+  --hw-muted: #4c5f7c;
+  --hw-card-bg: linear-gradient(145deg, #ffffff 0%, #f5f9ff 100%);
+  --hw-border: #e4eaf4;
   --hw-radius: 1.25rem;
   max-width: 1400px;
   margin: 0 auto;
@@ -20,112 +19,14 @@
   color: var(--hw-text);
 }
 
-/* 教师硬件页：与教师首页统一的浅蓝低饱和渲染 */
-.hw-page.hw-teacher-theme {
-  --hw-cyan: #5b9bd5;
-  --hw-cyan-bright: #7eb2e1;
-  --hw-cyan-dim: rgba(91, 155, 213, 0.12);
-  --hw-text: #2e4c68;
-  --hw-muted: #64809a;
-  --hw-card-bg: linear-gradient(160deg, #f7fbff 0%, #edf4fb 100%);
-  --hw-border: rgba(116, 160, 214, 0.3);
-  background: #f0f8ff;
-  border: 1px solid rgba(116, 160, 214, 0.22);
-  border-radius: 1rem;
-  padding: 0.9rem;
-}
-
-.hw-page.hw-teacher-theme .hw-title {
-  background: linear-gradient(90deg, #4f8dca, #3f7fbe);
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-
-.hw-page.hw-teacher-theme .hw-section-title {
-  color: #3f7fbe;
-}
-
-.hw-page.hw-teacher-theme .hw-badge {
-  color: #3f7fbe;
-  border-color: rgba(116, 160, 214, 0.35);
-  background: rgba(91, 155, 213, 0.1);
-}
-
-.hw-page.hw-teacher-theme .hw-kpi-unit {
-  color: #4f8dca;
-}
-
-.hw-page.hw-teacher-theme .hw-status--ok {
-  background: rgba(91, 155, 213, 0.12);
-  color: #3f7fbe;
-}
-
-.hw-page.hw-teacher-theme .hw-btn-primary,
-.hw-page.hw-teacher-theme .btn-outline-primary {
-  background: linear-gradient(135deg, #5b9bd5, #4f8dca) !important;
-  border-color: #4f8dca !important;
-  color: #fff !important;
-}
-
-.hw-page.hw-teacher-theme .btn-outline-primary:hover,
-.hw-page.hw-teacher-theme .btn-outline-primary:focus {
-  background: linear-gradient(135deg, #4f8dca, #3f7fbe) !important;
-  border-color: #3f7fbe !important;
-  color: #fff !important;
-}
-
-/* 安保人员密度页：与系统概览暖橘主题一致 */
+/* 教师 / 安保硬件页：科技蓝白统一后不再按角色换色，只保留外框与内边距。
+   类名 hw-teacher-theme / hw-security-theme 保留：模板仍按角色输出，本文件只用它们做版式差异
+   （外框、安保页两张卡尺寸）；hardware-dashboard.js 已不再读取这两个类名。 */
+.hw-page.hw-teacher-theme,
 .hw-page.hw-security-theme {
-  --hw-cyan: #f4a261;
-  --hw-cyan-bright: #e98b3b;
-  --hw-cyan-dim: rgba(244, 162, 97, 0.14);
-  --hw-text: #7a4a2a;
-  --hw-muted: #9a6a45;
-  --hw-card-bg: linear-gradient(160deg, #fff9ef 0%, #fff2df 100%);
-  --hw-border: rgba(233, 139, 59, 0.28);
-  background: #fff7ea;
-  border: 1px solid rgba(233, 139, 59, 0.2);
+  border: 1px solid #e4eaf4;
   border-radius: 1rem;
   padding: 0.9rem;
-}
-
-.hw-page.hw-security-theme .hw-title {
-  background: linear-gradient(90deg, #d97706, #b45309);
-  -webkit-background-clip: text;
-  background-clip: text;
-}
-
-.hw-page.hw-security-theme .hw-section-title {
-  color: #b45309;
-}
-
-.hw-page.hw-security-theme .hw-badge {
-  color: #b45309;
-  border-color: rgba(233, 139, 59, 0.35);
-  background: rgba(244, 162, 97, 0.12);
-}
-
-.hw-page.hw-security-theme .hw-kpi-unit {
-  color: #d97706;
-}
-
-.hw-page.hw-security-theme .hw-status--ok {
-  background: rgba(244, 162, 97, 0.14);
-  color: #b45309;
-}
-
-.hw-page.hw-security-theme .hw-btn-primary,
-.hw-page.hw-security-theme .btn-outline-primary {
-  background: linear-gradient(135deg, #f4a261, #e98b3b) !important;
-  border-color: #e98b3b !important;
-  color: #fff !important;
-}
-
-.hw-page.hw-security-theme .btn-outline-primary:hover,
-.hw-page.hw-security-theme .btn-outline-primary:focus {
-  background: linear-gradient(135deg, #e98b3b, #d97706) !important;
-  border-color: #d97706 !important;
-  color: #fff !important;
 }
 
 /* 安保人员密度页：两张核心卡缩小，避免占比过大 */
@@ -149,13 +50,13 @@
   background: var(--hw-card-bg);
   border: 1px solid var(--hw-border);
   border-radius: var(--hw-radius);
-  box-shadow: 0 8px 28px rgba(0, 100, 90, 0.08);
+  box-shadow: 0 8px 28px rgba(22, 35, 58, 0.06);
 }
 
 .hw-title {
   font-weight: 800;
   letter-spacing: 0.02em;
-  background: linear-gradient(90deg, #00a896, #00796b);
+  background: linear-gradient(90deg, #1668ff, #0b4fcb);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -183,7 +84,7 @@
 }
 
 .hw-btn-primary {
-  background: linear-gradient(135deg, #00c9b7, #00a896) !important;
+  background: linear-gradient(135deg, #1668ff, #0b57e0) !important;
   border: none !important;
   color: #fff !important;
   font-weight: 700;
@@ -198,7 +99,7 @@
   border-radius: 999px;
   background: var(--hw-cyan-dim);
   border: 1px solid var(--hw-border);
-  color: #00796b;
+  color: #0b57e0;
 }
 
 .hw-divider {
@@ -210,7 +111,7 @@
 .hw-section-title {
   font-size: 1rem;
   font-weight: 700;
-  color: #00796b;
+  color: #0b57e0;
   margin-bottom: 0.75rem;
   letter-spacing: 0.04em;
 }
@@ -222,8 +123,8 @@
   padding: 1.1rem 1.25rem;
   border-radius: var(--hw-radius);
   background: var(--hw-card-bg);
-  border: 2px solid rgba(0, 168, 150, 0.12);
-  box-shadow: 0 4px 20px rgba(0, 80, 70, 0.06);
+  border: 2px solid rgba(22, 104, 255, 0.10);
+  box-shadow: 0 4px 20px rgba(22, 35, 58, 0.05);
   transition: border-color 0.2s, box-shadow 0.2s;
 }
 
@@ -254,19 +155,19 @@ body[data-role="admin"] .hw-page .hw-card::after {
 /* 高危异常卡片 - 红色光晕 */
 body[data-role="admin"] .hw-page .hw-card.card-high-risk::after {
   opacity: 1;
-  background: linear-gradient(to top, rgba(255, 77, 79, 0.68) 0%, rgba(255, 77, 79, 0) 100%);
+  background: linear-gradient(to top, rgba(198, 40, 40, 0.68) 0%, rgba(198, 40, 40, 0) 100%);
 }
 
 /* 中等异常卡片 - 橙色光晕 */
 body[data-role="admin"] .hw-page .hw-card.card-medium-risk::after {
   opacity: 1;
-  background: linear-gradient(to top, rgba(250, 140, 22, 0.66) 0%, rgba(250, 140, 22, 0) 100%);
+  background: linear-gradient(to top, rgba(180, 83, 9, 0.66) 0%, rgba(180, 83, 9, 0) 100%);
 }
 
 /* 低危异常卡片 - 黄色光晕 */
 body[data-role="admin"] .hw-page .hw-card.card-low-risk::after {
   opacity: 1;
-  background: linear-gradient(to top, rgba(250, 173, 20, 0.64) 0%, rgba(250, 173, 20, 0) 100%);
+  background: linear-gradient(to top, rgba(143, 100, 0, 0.64) 0%, rgba(143, 100, 0, 0) 100%);
 }
 
 /* 历史数据页（hw_mode=history）：不展示异常光晕，避免“旧数据”误强调 */
@@ -295,22 +196,22 @@ body[data-role="teacher"] .hw-page.hw-teacher-theme .monitor-card.high-risk::aft
 
 /* 低危：黄色渐变光晕 */
 body[data-role="teacher"] .hw-page.hw-teacher-theme .monitor-card.low-risk::after {
-  background: linear-gradient(to top, rgba(250, 173, 20, 0.6) 0%, rgba(250, 173, 20, 0) 100%);
+  background: linear-gradient(to top, rgba(143, 100, 0, 0.6) 0%, rgba(143, 100, 0, 0) 100%);
 }
 
 /* 中危：橙色渐变光晕 */
 body[data-role="teacher"] .hw-page.hw-teacher-theme .monitor-card.medium-risk::after {
-  background: linear-gradient(to top, rgba(250, 140, 22, 0.6) 0%, rgba(250, 140, 22, 0) 100%);
+  background: linear-gradient(to top, rgba(180, 83, 9, 0.6) 0%, rgba(180, 83, 9, 0) 100%);
 }
 
 /* 高危：红色渐变光晕 */
 body[data-role="teacher"] .hw-page.hw-teacher-theme .monitor-card.high-risk::after {
-  background: linear-gradient(to top, rgba(255, 77, 79, 0.6) 0%, rgba(255, 77, 79, 0) 100%);
+  background: linear-gradient(to top, rgba(198, 40, 40, 0.6) 0%, rgba(198, 40, 40, 0) 100%);
 }
 
 .hw-card:hover {
   border-color: var(--hw-border);
-  box-shadow: 0 8px 32px rgba(0, 168, 150, 0.1);
+  box-shadow: 0 8px 32px rgba(22, 104, 255, 0.10);
 }
 
 .hw-card--wide .hw-chart {
@@ -324,12 +225,12 @@ body[data-role="teacher"] .hw-page.hw-teacher-theme .monitor-card.high-risk::aft
 @keyframes hw-alarm-pulse {
   0%,
   100% {
-    box-shadow: 0 0 0 0 rgba(230, 57, 70, 0.25);
-    border-color: rgba(230, 57, 70, 0.45);
+    box-shadow: 0 0 0 0 rgba(198, 40, 40, 0.25);
+    border-color: rgba(198, 40, 40, 0.45);
   }
   50% {
-    box-shadow: 0 0 20px 4px rgba(230, 57, 70, 0.2);
-    border-color: rgba(230, 57, 70, 0.85);
+    box-shadow: 0 0 20px 4px rgba(198, 40, 40, 0.2);
+    border-color: rgba(198, 40, 40, 0.85);
   }
 }
 
@@ -343,7 +244,7 @@ body[data-role="teacher"] .hw-page.hw-teacher-theme .monitor-card.high-risk::aft
 .hw-card-icon {
   font-size: 1.75rem;
   line-height: 1;
-  filter: drop-shadow(0 2px 4px rgba(0, 100, 90, 0.15));
+  filter: drop-shadow(0 2px 4px rgba(22, 35, 58, 0.12));
 }
 
 .hw-card-title {
@@ -389,7 +290,7 @@ body[data-role="teacher"] .hw-page.hw-teacher-theme .monitor-card.high-risk::aft
 .hw-kpi-value {
   font-size: 1.5rem;
   font-weight: 800;
-  color: #0d4a44;
+  color: #16233a;
   font-variant-numeric: tabular-nums;
 }
 
@@ -417,17 +318,17 @@ body[data-role="teacher"] .hw-page.hw-teacher-theme .monitor-card.high-risk::aft
 }
 
 .hw-status--ok {
-  background: rgba(0, 168, 150, 0.15);
-  color: #00796b;
+  background: rgba(14, 122, 74, 0.10);
+  color: #0e7a4a;
 }
 
 .hw-status--warn {
-  background: rgba(244, 162, 97, 0.2);
-  color: #c26e1a;
+  background: rgba(180, 83, 9, 0.12);
+  color: #b45309;
 }
 
 .hw-status--alarm {
-  background: rgba(230, 57, 70, 0.18);
+  background: rgba(198, 40, 40, 0.14);
   color: var(--hw-danger);
   animation: hw-blink 0.8s linear infinite;
 }
@@ -482,11 +383,11 @@ body[data-role="teacher"] .hw-page.hw-teacher-theme .monitor-card.high-risk::aft
 .hw-ir-state {
   font-size: 1.35rem;
   font-weight: 800;
-  color: #00796b;
+  color: #0b57e0;
 }
 
 .hw-ir-body.is-present .hw-ir-icon-wrap {
-  background: rgba(0, 168, 150, 0.22);
+  background: rgba(22, 104, 255, 0.12);
   border-style: solid;
 }
 
@@ -534,11 +435,11 @@ body[data-role="teacher"] .hw-page.hw-teacher-theme .monitor-card.high-risk::aft
   padding: 0.15rem 0.45rem;
   border-radius: 999px;
   background: var(--hw-cyan-dim);
-  color: #00796b;
+  color: #0b57e0;
 }
 
 .hw-modal {
-  background: linear-gradient(160deg, #f8fffe 0%, #e8faf8 100%);
+  background: linear-gradient(160deg, #ffffff 0%, #f5f9ff 100%);
   border: 1px solid var(--hw-border);
   color: var(--hw-text);
 }
@@ -574,7 +475,7 @@ body[data-role="teacher"] .hw-page.hw-teacher-theme .monitor-card.high-risk::aft
 
 #cardVoice .hw-voice-col {
   border-color: var(--hw-border) !important;
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.95) 0%, rgba(240, 253, 250, 0.88) 100%);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.95) 0%, rgba(245, 249, 255, 0.9) 100%);
 }
 
 #cardVoice .hw-voice-col--abnormal-wrap {
@@ -588,7 +489,7 @@ body[data-role="teacher"] .hw-page.hw-teacher-theme .monitor-card.high-risk::aft
 }
 
 #cardVoice .hw-voice-col-title--normal {
-  color: #0a6b78;
+  color: #0b4fcb;
   letter-spacing: 0.02em;
 }
 
@@ -599,7 +500,7 @@ body[data-role="teacher"] .hw-page.hw-teacher-theme .monitor-card.high-risk::aft
 
 #cardVoice .hw-voice-history li {
   padding: 0.22rem 0;
-  border-bottom: 1px dashed rgba(0, 168, 150, 0.16);
+  border-bottom: 1px dashed rgba(22, 104, 255, 0.14);
   line-height: 1.35;
 }
 

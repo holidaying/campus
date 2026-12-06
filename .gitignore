@@ -61,6 +61,11 @@ tmp/
 temp/
 .cache/
 
+# —— 本地工具产物与个人文档（不入库）——
+.trae-html-share-packages/
+docs/forum-post/
+抢票助手-训练营作业.md
+
 # —— 本地硬件/串口调试产物 ——
 *.pcap
 serial_capture/
